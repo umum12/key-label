@@ -10,6 +10,16 @@ Tanpa backend, tanpa login. Semua data tersimpan di perangkat (localStorage + In
 2. Settings → Pages → Source: *Deploy from a branch* → Branch `main` / folder `/ (root)`.
 3. Buka `https://<username>.github.io/<repo>/` di Chrome HP, lalu pilih **Pasang / Add to Home screen**.
 
+## Satu PDF untuk Kepala Kunci + Key Ring
+Di bagian **Isi cetakan**, pilih **Gabung keduanya**. Kepala Kunci dicetak lebih dulu, lalu Key Ring di baris baru
+(satu halaman bila muat, lanjut ke halaman berikut bila tidak). Ukuran fisik tiap label tetap.
+
+## Font
+Tersedia: Roboto Condensed, Oswald, Barlow Condensed, Archivo, Open Sans, Montserrat, Roboto Mono, dan Sistem — semuanya dari Google Fonts.
+**Handelson Six** tidak ada di Google Fonts, jadi file fontnya dipasang sendiri: unggah lewat *Kertas, tata letak & font → Pasang file font*
+(tersimpan di perangkat), atau taruh di folder `fonts/` repository sebagai `HandelsonSix.ttf` / `.otf` / `.woff2`.
+Periksa lisensi font sebelum dipakai/dibagikan.
+
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
 - Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v2`) agar cache diperbarui.

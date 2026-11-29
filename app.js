@@ -21,6 +21,9 @@
     'oswald': { name: 'Oswald', fam: 'Oswald', css: "'Oswald','Arial Narrow',Arial,sans-serif" },
     'barlow': { name: 'Barlow Condensed', fam: 'Barlow Condensed', css: "'Barlow Condensed','Arial Narrow',Arial,sans-serif" },
     'archivo': { name: 'Archivo (tegas)', fam: 'Archivo', css: "'Archivo',Arial,Helvetica,sans-serif" },
+    'open-sans': { name: 'Open Sans', fam: 'Open Sans', css: "'Open Sans',Arial,Helvetica,sans-serif" },
+    'montserrat': { name: 'Montserrat', fam: 'Montserrat', css: "'Montserrat',Arial,Helvetica,sans-serif" },
+    'handelson': { name: 'Handelson Six', fam: 'Handelson Six', css: "'Handelson Six','Arial Black',Arial,sans-serif", custom: true },
     'mono': { name: 'Roboto Mono', fam: 'Roboto Mono', css: "'Roboto Mono',Consolas,'Courier New',monospace" },
     'system': { name: 'Sistem (Arial)', fam: null, css: 'Arial,Helvetica,sans-serif' }
   };
@@ -29,7 +32,7 @@
   const defaults = () => ({
     v: 1,
     tab: 'head',
-    paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3 },
+    paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3, mode: 'single' },
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '7.R1\n8.R2\n8.U3\n5.R1\n5.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
@@ -175,34 +178,53 @@
     }
     return { w, h };
   }
-  function layout(lw, lh) {
-    const { w: pw, h: ph } = paperSize();
-    const m = state.paper.margin, g = state.paper.gap, eps = 1e-6;
-    const cols = Math.floor((pw - 2 * m + g + eps) / (lw + g));
-    const rows = Math.floor((ph - 2 * m + g + eps) / (lh + g));
-    if (cols < 1 || rows < 1) return null;
-    return { pw, ph, m, g, cols, rows, per: cols * rows };
-  }
-
-  function countLabels() {
-    if (state.tab === 'head') return headLines().length * Math.max(1, Math.round(state.head.copies || 1));
-    return state.ring.items.reduce((a, it) =>
-      a + (((it.main || '').trim() || (it.foot || '').trim()) ? Math.max(1, Math.round(it.qty || 1)) : 0), 0);
-  }
-  function getJob() {
-    if (state.tab === 'head') {
-      const lines = headLines();
+  const cfgOf = k => (k === 'head' ? state.head : state.ring);
+  function itemsOf(kind) {
+    const out = [];
+    if (kind === 'head') {
       const copies = Math.max(1, Math.round(state.head.copies || 1));
-      const items = [];
-      lines.forEach(t => { for (let i = 0; i < copies; i++) items.push(t); });
-      return { cfg: state.head, items, make: headFactory(lines), name: 'Label Kepala Kunci' };
+      headLines().forEach(t => { for (let i = 0; i < copies; i++) out.push(t); });
+      return out;
     }
-    const items = [];
     state.ring.items.forEach(it => {
       if (!((it.main || '').trim() || (it.foot || '').trim())) return;
-      for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) items.push(it);
+      for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push(it);
     });
-    return { cfg: state.ring, items, make: ringFactory(), name: 'Label Key Ring' };
+    return out;
+  }
+  const kindsToPrint = () => (state.paper.mode === 'both' ? ['head', 'ring'] : [state.tab]);
+  const liteGroups = () => kindsToPrint()
+    .map(k => ({ kind: k, cfg: cfgOf(k), n: itemsOf(k).length })).filter(g => g.n > 0);
+  function buildGroup(kind) {
+    if (kind === 'head') {
+      const lines = headLines();
+      return { kind, cfg: state.head, items: itemsOf('head'), make: headFactory(lines), name: 'Label Kepala Kunci' };
+    }
+    return { kind, cfg: state.ring, items: itemsOf('ring'), make: ringFactory(), name: 'Label Key Ring' };
+  }
+
+  // Penyusun halaman: tiap kelompok label mulai di baris baru, label disusun kiri→kanan,
+  // lanjut ke baris/halaman berikutnya bila tidak muat. Ukuran label tidak pernah diubah.
+  function pack(groups) {
+    const { w: pw, h: ph } = paperSize();
+    const m = state.paper.margin, g = state.paper.gap, eps = 1e-6;
+    const aw = pw - 2 * m, ah = ph - 2 * m;
+    for (const gr of groups) {
+      if (gr.cfg.w > aw + eps || gr.cfg.h > ah + eps) return { error: true, pw, ph };
+    }
+    const pages = [[]];
+    let x = 0, y = 0, rh = 0;
+    groups.forEach((gr, gi) => {
+      if (x > 0) { y += rh + g; x = 0; rh = 0; }
+      const w = gr.cfg.w, h = gr.cfg.h;
+      for (let k = 0; k < gr.n; k++) {
+        if (x > 0 && x + w > aw + eps) { y += rh + g; x = 0; rh = 0; }
+        if (y + h > ah + eps) { pages.push([]); x = 0; y = 0; rh = 0; }
+        pages[pages.length - 1].push({ gi, k, x: m + x, y: m + y });
+        x += w + g; rh = Math.max(rh, h);
+      }
+    });
+    return { pw, ph, pages };
   }
 
   // ---------- preview ----------
@@ -231,16 +253,17 @@
   }
 
   function updateSummary() {
-    const c = state.tab === 'head' ? state.head : state.ring;
-    const n = countLabels();
-    const lay = layout(c.w, c.h);
+    const gs = liteGroups();
+    const n = gs.reduce((s, g) => s + g.n, 0);
+    const res = pack(gs);
     let t;
-    if (!lay) t = '⚠ Label lebih besar dari area cetak';
+    if (res.error) t = '⚠ Label lebih besar dari area cetak';
     else if (!n) t = 'Belum ada label';
-    else t = `<b>${n}</b> label · ${Math.ceil(n / lay.per)} halaman`;
+    else if (gs.length > 1) t = `<b>${gs[0].n}</b> kepala + <b>${gs[1].n}</b> ring · ${res.pages.length} hal.`;
+    else t = `<b>${n}</b> label · ${res.pages.length} halaman`;
     $('#summary').innerHTML = t;
-    $('#btnGenerate').disabled = !lay || !n;
-    if (state.tab === 'head') $('#headCount').textContent = `${headLines().length} teks → ${n} label`;
+    $('#btnGenerate').disabled = !!res.error || !n;
+    if (state.tab === 'head') $('#headCount').textContent = `${headLines().length} teks → ${itemsOf('head').length} label`;
   }
 
   let raf = 0;
@@ -255,29 +278,32 @@
   // ---------- generate & hasil ----------
   let jobName = APP_TITLE;
   function generate() {
-    const job = getJob();
-    if (!job.items.length) { toast('Isi teks label dulu'); return; }
-    if (job.items.length > 5000) { toast('Maksimal 5000 label sekali generate'); return; }
-    const lay = layout(job.cfg.w, job.cfg.h);
-    if (!lay) { toast('Label lebih besar dari area cetak. Kecilkan label/margin atau ganti kertas.'); return; }
-    const pages = Math.ceil(job.items.length / lay.per);
+    const lite = liteGroups();
+    const total = lite.reduce((s, g) => s + g.n, 0);
+    if (!total) { toast('Isi teks label dulu'); return; }
+    if (total > 5000) { toast('Maksimal 5000 label sekali generate'); return; }
+    const res = pack(lite);
+    if (res.error) { toast('Label lebih besar dari area cetak. Kecilkan label/margin atau ganti kertas.'); return; }
+    const groups = lite.map(l => buildGroup(l.kind));
+    const pages = res.pages.length;
     let html = '';
-    for (let p = 0; p < pages; p++) {
-      const slice = job.items.slice(p * lay.per, (p + 1) * lay.per);
-      const cells = slice.map((it, i) => {
-        const col = i % lay.cols, row = Math.floor(i / lay.cols);
-        const x = lay.m + col * (job.cfg.w + lay.g), y = lay.m + row * (job.cfg.h + lay.g);
-        return job.make(it, `position:absolute;left:${r4(x)}cm;top:${r4(y)}cm;`);
+    res.pages.forEach((cells, p) => {
+      const inner = cells.map(c => {
+        const gr = groups[c.gi];
+        return gr.make(gr.items[c.k], `position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;`);
       }).join('');
       html += `<div class="page-tag">Halaman ${p + 1} dari ${pages}</div>` +
-        `<div class="sheet-wrap" data-w="${lay.pw}" data-h="${lay.ph}"><div class="sheet-scale">` +
-        `<div class="sheet" style="--sw:${lay.pw}cm;--sh:${lay.ph}cm;width:var(--sw);height:var(--sh)">${cells}</div></div></div>`;
-    }
+        `<div class="sheet-wrap" data-w="${res.pw}" data-h="${res.ph}"><div class="sheet-scale">` +
+        `<div class="sheet" style="--sw:${res.pw}cm;--sh:${res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
+    });
     $('#printArea').innerHTML = html;
-    $('#pageStyle').textContent = `@page{size:${lay.pw}cm ${lay.ph}cm;margin:0}`;
+    $('#pageStyle').textContent = `@page{size:${res.pw}cm ${res.ph}cm;margin:0}`;
     const pn = state.paper.size === 'custom' ? 'Manual' : state.paper.size;
-    $('#rvInfo').textContent = `${job.items.length} label · ${pages} halaman · ${lay.cols}×${lay.rows} per halaman · Kertas ${pn} (${fmt(lay.pw)}×${fmt(lay.ph)} cm)`;
-    jobName = job.name;
+    const parts = groups.length > 1
+      ? `${groups[0].items.length} kepala kunci + ${groups[1].items.length} key ring`
+      : `${total} label`;
+    $('#rvInfo').textContent = `${parts} · ${pages} halaman · Kertas ${pn} (${fmt(res.pw)}×${fmt(res.ph)} cm)`;
+    jobName = groups.length > 1 ? 'Label Kunci (gabungan)' : groups[0].name;
     openResult();
   }
 
@@ -383,8 +409,44 @@
   }
   function fillFontSelects() {
     $$('select[data-fonts]').forEach(s => {
-      s.innerHTML = Object.keys(FONTS).map(k => `<option value="${k}">${esc(FONTS[k].name)}</option>`).join('');
+      s.innerHTML = Object.keys(FONTS).map(k => {
+        const note = FONTS[k].custom && !hsOk ? ' (belum dipasang)' : '';
+        return `<option value="${k}">${esc(FONTS[k].name + note)}</option>`;
+      }).join('');
+      writeEl(s);
     });
+  }
+
+  // ---------- font Handelson Six (tidak ada di Google Fonts → file font dipasang sendiri) ----------
+  let hsOk = false;
+  function updateFontUI() {
+    $('#hsStatus').textContent = hsOk ? 'Terpasang ✓' : 'Belum dipasang';
+    $('#btnFont').textContent = hsOk ? 'Ganti file font' : 'Pasang file font';
+    fillFontSelects();
+  }
+  async function addHS(src) {
+    const ff = new FontFace('Handelson Six', src, { weight: '100 900' });
+    await ff.load();
+    document.fonts.add(ff);
+    hsOk = true; updateFontUI(); schedule();
+  }
+  async function initHS() {
+    try {
+      const b = await idb.get('font');
+      if (b) { await addHS(await b.arrayBuffer()); return; }
+    } catch (e) { /* lanjut cari di folder fonts/ */ }
+    for (const f of ['HandelsonSix.woff2', 'HandelsonSix.ttf', 'HandelsonSix.otf']) {
+      try { await addHS(`url("fonts/${f}")`); return; } catch (e) { /* coba berikutnya */ }
+    }
+  }
+  async function onFontFile(file) {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      await addHS(buf);
+      try { await idb.set('font', new Blob([buf])); } catch (e) { toast('Font dipakai, tetapi tidak bisa disimpan permanen'); return; }
+      toast('Font Handelson Six terpasang');
+    } catch (e) { toast('File font tidak valid (gunakan .ttf, .otf, atau .woff2)'); }
   }
 
   // ---------- tab ----------
@@ -527,6 +589,11 @@
     window.addEventListener('popstate', () => closeResult(true));
     window.addEventListener('resize', () => { fitSheets(); schedule(); });
     window.addEventListener('afterprint', () => { document.title = APP_TITLE; });
+
+    $('#btnFont').addEventListener('click', () => $('#fontFile').click());
+    $('#fontFile').addEventListener('change', e => { onFontFile(e.target.files[0]); e.target.value = ''; });
+    updateFontUI();
+    initHS();
 
     // logo tersimpan
     idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });

@@ -54,6 +54,8 @@ input[type=range]{width:100%;height:32px;accent-color:var(--pri)}
 .acc[open]>summary::after{transform:rotate(180deg)}
 .acc-body{padding:0 14px 6px}
 
+.font-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+
 /* buttons */
 .btn,.btn-primary,.btn-ghost{font:600 15px inherit;font-family:inherit;border-radius:10px;cursor:pointer;min-height:44px;padding:0 16px}
 .btn{border:1.5px solid var(--pri);background:#fff;color:var(--pri)}
