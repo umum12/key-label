@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Key Label Generator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;900&family=Barlow+Condensed:wght@400;700;800&family=Oswald:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style id="pageStyle"></style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="top">
+    <header class="appbar">
+      <h1>Key Label Generator</h1>
+      <div class="appbar-actions">
+        <button class="btn-ghost light" id="btnInstall" type="button" hidden>Pasang</button>
+        <button class="btn-ghost light" id="btnReset" type="button">Reset</button>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="head" type="button">Kepala Kunci</button>
+      <button class="tab" role="tab" data-tab="ring" type="button">Label Key Ring</button>
+    </nav>
+  </div>
+
+  <main>
+    <!-- ================= KEPALA KUNCI ================= -->
+    <section id="panel-head" class="panel">
+      <div class="card">
+        <div class="card-title">Preview <span class="hint" id="headDim"></span></div>
+        <div class="preview" id="headPreview"></div>
+      </div>
+
+      <div class="card">
+        <label class="lbl" for="headTexts">Teks label <span class="hint">satu teks per baris</span></label>
+        <textarea id="headTexts" rows="6" data-bind="head.texts" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="7.R1&#10;8.R2&#10;8.U3"></textarea>
+        <div class="hint" id="headCount"></div>
+      </div>
+
+      <div class="card">
+        <div class="row2">
+          <label class="field"><span>Lebar (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="head.w" data-type="num" data-min="0.3" data-max="30"></label>
+          <label class="field"><span>Tinggi (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="head.h" data-type="num" data-min="0.3" data-max="30"></label>
+        </div>
+        <div class="field"><span>Bentuk border</span>
+          <div class="seg" data-seg="head.border">
+            <button type="button" data-v="square">Kotak</button>
+            <button type="button" data-v="rounded">Melengkung</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="card acc">
+        <summary>Pengaturan lanjutan</summary>
+        <div class="acc-body">
+          <div class="row2">
+            <label class="field"><span>Tebal garis (mm)</span>
+              <input type="text" inputmode="decimal" data-bind="head.stroke" data-type="num" data-min="0.1" data-max="3"></label>
+            <label class="field"><span>Salinan per label</span>
+              <input type="text" inputmode="numeric" data-bind="head.copies" data-type="num" data-min="1" data-max="100"></label>
+          </div>
+          <label class="field"><span>Font</span>
+            <select data-bind="head.font" data-fonts></select></label>
+          <label class="check"><input type="checkbox" data-bind="head.bold"><span>Teks tebal (Bold)</span></label>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= KEY RING ================= -->
+    <section id="panel-ring" class="panel" hidden>
+      <div class="card">
+        <div class="card-title">Preview <span class="hint" id="ringDim"></span></div>
+        <div class="preview" id="ringPreview"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Logo perusahaan</div>
+        <div class="logo-row">
+          <div class="logo-thumb" id="logoThumb">Belum ada logo</div>
+          <div class="logo-actions">
+            <button class="btn" id="btnLogo" type="button">Unggah logo</button>
+            <button class="btn-ghost danger" id="btnLogoDel" type="button" hidden>Hapus</button>
+          </div>
+        </div>
+        <label class="field"><span>Ukuran logo <b data-out="ring.logoPct" data-unit="%"></b></span>
+          <input type="range" data-bind="ring.logoPct" min="10" max="60" step="1"></label>
+        <div class="hint">PNG, JPG, atau WebP. Rasio gambar dipertahankan.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Daftar label</div>
+        <div id="ringItems"></div>
+        <button class="btn btn-add" id="btnAddItem" type="button">+ Tambah item</button>
+      </div>
+
+      <div class="card">
+        <div class="row2">
+          <label class="field"><span>Lebar (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="ring.w" data-type="num" data-min="0.5" data-max="30"></label>
+          <label class="field"><span>Tinggi (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="ring.h" data-type="num" data-min="0.5" data-max="30"></label>
+        </div>
+        <div class="field"><span>Bentuk border</span>
+          <div class="seg" data-seg="ring.border">
+            <button type="button" data-v="square">Kotak</button>
+            <button type="button" data-v="rounded">Melengkung</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="card acc">
+        <summary>Pengaturan lanjutan</summary>
+        <div class="acc-body">
+          <label class="field"><span>Tebal garis (mm)</span>
+            <input type="text" inputmode="decimal" data-bind="ring.stroke" data-type="num" data-min="0.1" data-max="3"></label>
+          <label class="field"><span>Font teks utama</span>
+            <select data-bind="ring.font" data-fonts></select></label>
+          <label class="check"><input type="checkbox" data-bind="ring.bold"><span>Teks utama tebal (Bold)</span></label>
+          <label class="field"><span>Font footer</span>
+            <select data-bind="ring.fontFoot" data-fonts></select></label>
+          <label class="check"><input type="checkbox" data-bind="ring.boldFoot"><span>Footer tebal (Bold)</span></label>
+          <label class="field"><span>Ukuran maks. footer <b data-out="ring.footPct" data-unit="%"></b></span>
+            <input type="range" data-bind="ring.footPct" min="8" max="25" step="1"></label>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= KERTAS (dipakai bersama) ================= -->
+    <details class="card acc" id="paperBox">
+      <summary>Kertas &amp; tata letak</summary>
+      <div class="acc-body">
+        <label class="field"><span>Ukuran kertas</span>
+          <select data-bind="paper.size">
+            <option value="A5">A5 (14,8 × 21 cm)</option>
+            <option value="A4">A4 (21 × 29,7 cm)</option>
+            <option value="custom">Manual</option>
+          </select></label>
+        <div class="row2" data-show="paper.size=custom">
+          <label class="field"><span>Lebar kertas (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="paper.w" data-type="num" data-min="3" data-max="100"></label>
+          <label class="field"><span>Tinggi kertas (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="paper.h" data-type="num" data-min="3" data-max="100"></label>
+        </div>
+        <div class="field" data-show="paper.size!=custom"><span>Orientasi</span>
+          <div class="seg" data-seg="paper.orient">
+            <button type="button" data-v="portrait">Potret</button>
+            <button type="button" data-v="landscape">Lanskap</button>
+          </div>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Margin halaman (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="paper.margin" data-type="num" data-min="0" data-max="5"></label>
+          <label class="field"><span>Jarak antarlabel (cm)</span>
+            <input type="text" inputmode="decimal" data-bind="paper.gap" data-type="num" data-min="0" data-max="5"></label>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <div class="bottombar">
+    <div class="summary" id="summary"></div>
+    <button class="btn-primary" id="btnGenerate" type="button">Generate</button>
+  </div>
+</div>
+
+<!-- ================= HASIL GENERATE ================= -->
+<div id="resultView" hidden>
+  <div class="rv-top">
+    <button class="btn-ghost light" id="btnBack" type="button">← Edit</button>
+    <div class="rv-title">Hasil Generate</div>
+  </div>
+  <div class="rv-info" id="rvInfo"></div>
+  <div class="rv-tip">Di dialog cetak: pilih <b>Skala 100%</b> (bukan “Fit to page”), margin <b>Tidak ada</b>, dan aktifkan <b>Background graphics</b> bila tersedia.</div>
+  <div id="printArea"></div>
+  <div class="rv-bottom">
+    <button class="btn-primary" id="btnPrint" type="button">Print / Preview</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
