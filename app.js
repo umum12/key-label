@@ -23,7 +23,6 @@
     'archivo': { name: 'Archivo (tegas)', fam: 'Archivo', css: "'Archivo',Arial,Helvetica,sans-serif" },
     'open-sans': { name: 'Open Sans', fam: 'Open Sans', css: "'Open Sans',Arial,Helvetica,sans-serif" },
     'montserrat': { name: 'Montserrat', fam: 'Montserrat', css: "'Montserrat',Arial,Helvetica,sans-serif" },
-    'handelson': { name: 'Handelson Six', fam: 'Handelson Six', css: "'Handelson Six','Arial Black',Arial,sans-serif", custom: true },
     'mono': { name: 'Roboto Mono', fam: 'Roboto Mono', css: "'Roboto Mono',Consolas,'Courier New',monospace" },
     'system': { name: 'Sistem (Arial)', fam: null, css: 'Arial,Helvetica,sans-serif' }
   };
@@ -34,10 +33,10 @@
     tab: 'head',
     paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3, mode: 'single' },
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
-      texts: '7.R1\n8.R2\n8.U3\n5.R1\n5.R2' },
+      texts: '1.R1\n1.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
       fontFoot: 'roboto-condensed', boldFoot: true, logoPct: 28, footPct: 15, active: 0,
-      items: [{ main: 'B 2026 MSC', foot: 'MOTOR OPERASIONAL', qty: 1 }] }
+      items: [{ main: 'X 1312 XZZ', foot: 'Mobil Pejabat', qty: 1 }] }
   });
 
   function merge(base, src) {
@@ -49,14 +48,19 @@
     }
     return base;
   }
+  // font impor dimuat belakangan (async), jadi kuncinya 'imp:<id>' dipertahankan dulu
+  function normFont(k, def) {
+    if (k === 'handelson') return 'imp:legacy';
+    return (FONTS[k] || String(k).indexOf('imp:') === 0) ? k : def;
+  }
   function load() {
     let s = defaults();
     try { s = merge(s, JSON.parse(localStorage.getItem(LS_KEY))); } catch (e) { /* abaikan */ }
     if (!Array.isArray(s.ring.items) || !s.ring.items.length) s.ring.items = defaults().ring.items;
     if (!(s.ring.active >= 0 && s.ring.active < s.ring.items.length)) s.ring.active = 0;
-    if (!FONTS[s.head.font]) s.head.font = 'roboto-condensed';
-    if (!FONTS[s.ring.font]) s.ring.font = 'oswald';
-    if (!FONTS[s.ring.fontFoot]) s.ring.fontFoot = 'roboto-condensed';
+    s.head.font = normFont(s.head.font, 'roboto-condensed');
+    s.ring.font = normFont(s.ring.font, 'oswald');
+    s.ring.fontFoot = normFont(s.ring.fontFoot, 'roboto-condensed');
     return s;
   }
 
@@ -127,7 +131,7 @@
     const c = state.head, m = metrics(c), css = fontCss(c.font), wt = c.bold ? 700 : 400;
     let fs = Infinity;
     new Set(lines).forEach(t => { fs = Math.min(fs, fit(t, wt, css, m.innerW, m.innerH)); });
-    if (!isFinite(fs)) fs = fit('7.R1', wt, css, m.innerW, m.innerH);
+    if (!isFinite(fs)) fs = fit('1.R1', wt, css, m.innerW, m.innerH);
     const box = boxStyle(c, m);
     return (t, pos) =>
       `<div class="lb" style="${box}${pos || ''}"><div class="t" style="font:${wt} ${r4(fs)}cm/1 ${css}">${esc(t)}</div></div>`;
@@ -409,44 +413,77 @@
   }
   function fillFontSelects() {
     $$('select[data-fonts]').forEach(s => {
-      s.innerHTML = Object.keys(FONTS).map(k => {
-        const note = FONTS[k].custom && !hsOk ? ' (belum dipasang)' : '';
-        return `<option value="${k}">${esc(FONTS[k].name + note)}</option>`;
-      }).join('');
+      s.innerHTML = Object.keys(FONTS).map(k => `<option value="${k}">${esc(FONTS[k].name)}</option>`).join('');
       writeEl(s);
     });
   }
 
-  // ---------- font Handelson Six (tidak ada di Google Fonts → file font dipasang sendiri) ----------
-  let hsOk = false;
-  function updateFontUI() {
-    $('#hsStatus').textContent = hsOk ? 'Terpasang ✓' : 'Belum dipasang';
-    $('#btnFont').textContent = hsOk ? 'Ganti file font' : 'Pasang file font';
-    fillFontSelects();
+  // ---------- impor font dari perangkat (.ttf / .otf / .woff / .woff2) ----------
+  let fontRecs = []; // { id, name, data:ArrayBuffer } — disimpan di IndexedDB
+  const fontKey = id => 'imp:' + id;
+  function registerFont(rec) {
+    const fam = 'KLG ' + rec.id;
+    const ff = new FontFace(fam, rec.data.slice(0), { weight: '100 900' });
+    return ff.load().then(() => {
+      document.fonts.add(ff);
+      FONTS[fontKey(rec.id)] = { name: rec.name + ' (impor)', fam, face: ff, custom: true,
+        css: "'" + fam + "',Arial,Helvetica,sans-serif" };
+    });
   }
-  async function addHS(src) {
-    const ff = new FontFace('Handelson Six', src, { weight: '100 900' });
-    await ff.load();
-    document.fonts.add(ff);
-    hsOk = true; updateFontUI(); schedule();
+  function fixFonts() {
+    let ch = false;
+    [['head', 'font', 'roboto-condensed'], ['ring', 'font', 'oswald'], ['ring', 'fontFoot', 'roboto-condensed']].forEach(x => {
+      if (!FONTS[state[x[0]][x[1]]]) { state[x[0]][x[1]] = x[2]; ch = true; }
+    });
+    if (ch) save();
   }
-  async function initHS() {
+  function renderFontList() {
+    $('#fontList').innerHTML = fontRecs.length
+      ? fontRecs.map(r => `<div class="font-item"><span>${esc(r.name)}</span><button type="button" class="icon-btn del" data-id="${esc(r.id)}" aria-label="Hapus font">✕</button></div>`).join('')
+      : '<div class="hint">Belum ada font impor.</div>';
+  }
+  function refreshFonts() { fixFonts(); renderFontList(); fillFontSelects(); schedule(); }
+  const persistFonts = () => idb.set('fonts', fontRecs).catch(() => toast('Font dipakai, tetapi tidak bisa disimpan permanen'));
+
+  async function loadFonts() {
     try {
-      const b = await idb.get('font');
-      if (b) { await addHS(await b.arrayBuffer()); return; }
-    } catch (e) { /* lanjut cari di folder fonts/ */ }
-    for (const f of ['HandelsonSix.woff2', 'HandelsonSix.ttf', 'HandelsonSix.otf']) {
-      try { await addHS(`url("fonts/${f}")`); return; } catch (e) { /* coba berikutnya */ }
+      fontRecs = (await idb.get('fonts')) || [];
+      // migrasi font Handelson Six yang diunggah di versi sebelumnya
+      const old = await idb.get('font');
+      if (old) {
+        if (!fontRecs.some(r => r.id === 'legacy')) fontRecs.push({ id: 'legacy', name: 'Handelson Six', data: await old.arrayBuffer() });
+        await idb.set('fonts', fontRecs); await idb.del('font');
+      }
+    } catch (e) { fontRecs = []; }
+    const ok = [];
+    for (const r of fontRecs) { try { await registerFont(r); ok.push(r); } catch (e) { /* file rusak: lewati */ } }
+    fontRecs = ok;
+    refreshFonts();
+  }
+  async function importFonts(files) {
+    let n = 0, bad = 0;
+    for (const f of files) {
+      try {
+        const rec = {
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Font',
+          data: await f.arrayBuffer()
+        };
+        await registerFont(rec);
+        fontRecs.push(rec); n++;
+      } catch (e) { bad++; }
     }
+    if (n) { await persistFonts(); refreshFonts(); }
+    toast(n ? `${n} font diimpor — bisa dipilih di daftar font` + (bad ? `, ${bad} gagal` : '')
+            : 'File font tidak valid (gunakan .ttf, .otf, .woff, atau .woff2)');
   }
-  async function onFontFile(file) {
-    if (!file) return;
-    try {
-      const buf = await file.arrayBuffer();
-      await addHS(buf);
-      try { await idb.set('font', new Blob([buf])); } catch (e) { toast('Font dipakai, tetapi tidak bisa disimpan permanen'); return; }
-      toast('Font Handelson Six terpasang');
-    } catch (e) { toast('File font tidak valid (gunakan .ttf, .otf, atau .woff2)'); }
+  async function deleteFont(id) {
+    const rec = fontRecs.find(r => r.id === id); if (!rec) return;
+    if (!confirm(`Hapus font "${rec.name}"?`)) return;
+    const k = fontKey(id), ent = FONTS[k];
+    if (ent) { try { document.fonts.delete(ent.face); } catch (e) { /* abaikan */ } delete FONTS[k]; }
+    fontRecs = fontRecs.filter(r => r.id !== id);
+    await persistFonts(); refreshFonts();
   }
 
   // ---------- tab ----------
@@ -469,8 +506,8 @@
           <label class="qty-l">Jumlah<input type="text" inputmode="numeric" class="qty" value="${it.qty || 1}"></label>
           <button type="button" class="icon-btn dup" aria-label="Gandakan item">⧉</button>
           <button type="button" class="icon-btn del" aria-label="Hapus item">✕</button></div>
-        <input type="text" class="in-main" placeholder="Teks utama, mis. B 2026 MSC" value="${esc(it.main)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
-        <input type="text" class="in-foot" placeholder="Footer, mis. MOTOR OPERASIONAL" value="${esc(it.foot)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <input type="text" class="in-main" placeholder="Teks utama, mis. X 1312 XZZ" value="${esc(it.main)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <input type="text" class="in-foot" placeholder="Footer, mis. Mobil Pejabat" value="${esc(it.foot)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
       </div>`).join('');
   }
   function setActive(i) {
@@ -549,7 +586,7 @@
 
   // ---------- reset ----------
   async function resetAll() {
-    if (!confirm('Kembalikan semua pengaturan ke default? Teks dan logo akan dihapus.')) return;
+    if (!confirm('Kembalikan semua pengaturan ke default? Teks dan logo akan dihapus (font impor tetap tersimpan).')) return;
     state = defaults();
     setLogo(null);
     try { await idb.del('logo'); } catch (e) { /* abaikan */ }
@@ -590,10 +627,11 @@
     window.addEventListener('resize', () => { fitSheets(); schedule(); });
     window.addEventListener('afterprint', () => { document.title = APP_TITLE; });
 
-    $('#btnFont').addEventListener('click', () => $('#fontFile').click());
-    $('#fontFile').addEventListener('change', e => { onFontFile(e.target.files[0]); e.target.value = ''; });
-    updateFontUI();
-    initHS();
+    $('#btnFontImport').addEventListener('click', () => $('#fontFile').click());
+    $('#fontFile').addEventListener('change', e => { importFonts(Array.from(e.target.files)); e.target.value = ''; });
+    $('#fontList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) deleteFont(b.dataset.id); });
+    renderFontList();
+    loadFonts();
 
     // logo tersimpan
     idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });

@@ -15,14 +15,15 @@ Di bagian **Isi cetakan**, pilih **Gabung keduanya**. Kepala Kunci dicetak lebih
 (satu halaman bila muat, lanjut ke halaman berikut bila tidak). Ukuran fisik tiap label tetap.
 
 ## Font
-Tersedia: Roboto Condensed, Oswald, Barlow Condensed, Archivo, Open Sans, Montserrat, Roboto Mono, dan Sistem — semuanya dari Google Fonts.
-**Handelson Six** tidak ada di Google Fonts, jadi file fontnya dipasang sendiri: unggah lewat *Kertas, tata letak & font → Pasang file font*
-(tersimpan di perangkat), atau taruh di folder `fonts/` repository sebagai `HandelsonSix.ttf` / `.otf` / `.woff2`.
-Periksa lisensi font sebelum dipakai/dibagikan.
+Bawaan (Google Fonts): Roboto Condensed, Oswald, Barlow Condensed, Archivo, Open Sans, Montserrat, Roboto Mono, dan Sistem.
+Font sendiri: buka *Kertas, tata letak & font → Impor font dari perangkat*, pilih file `.ttf` / `.otf` / `.woff` / `.woff2`.
+Font langsung muncul di semua daftar font, dipakai di preview maupun cetak/PDF, dan tersimpan di perangkat (IndexedDB)
+sehingga tetap ada setelah aplikasi ditutup. Font impor bisa dihapus dari daftar yang sama.
+Periksa lisensi font sebelum dipakai.
 
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
-- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v2`) agar cache diperbarui.
+- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v4`) agar cache diperbarui.
 - Font (Oswald, Roboto Condensed, dll.) dimuat dari Google Fonts saat pertama online, lalu di-cache untuk offline.
 - Cetak: tombol **Print / Preview** membuka dialog cetak browser. Pilih skala **100%**, margin **Tidak ada**,
   ukuran kertas sesuai pilihan (A5 / A4 / manual), lalu cetak atau *Save as PDF*.

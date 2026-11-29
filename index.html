@@ -42,7 +42,7 @@
 
       <div class="card">
         <label class="lbl" for="headTexts">Teks label <span class="hint">satu teks per baris</span></label>
-        <textarea id="headTexts" rows="6" data-bind="head.texts" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="7.R1&#10;8.R2&#10;8.U3"></textarea>
+        <textarea id="headTexts" rows="6" data-bind="head.texts" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="1.R1&#10;1.R2"></textarea>
         <div class="hint" id="headCount"></div>
       </div>
 
@@ -174,10 +174,10 @@
           <label class="field"><span>Jarak antarlabel (cm)</span>
             <input type="text" inputmode="decimal" data-bind="paper.gap" data-type="num" data-min="0" data-max="5"></label>
         </div>
-        <div class="field"><span>Font Handelson Six</span>
-          <div class="font-row"><span class="hint" id="hsStatus"></span>
-            <button class="btn" id="btnFont" type="button">Pasang file font</button></div>
-          <div class="hint">Font ini tidak tersedia di Google Fonts. Unggah file .ttf / .otf / .woff2 milik Anda (periksa lisensinya), atau letakkan di folder <b>fonts/</b> repository dengan nama <b>HandelsonSix.ttf</b>.</div>
+        <div class="field"><span>Font tambahan</span>
+          <button class="btn" id="btnFontImport" type="button">Impor font dari perangkat</button>
+          <div class="hint">Pilih file font sendiri (.ttf, .otf, .woff, .woff2). Font tersimpan di perangkat dan langsung muncul di semua daftar font. Periksa lisensi font Anda.</div>
+          <div id="fontList"></div>
         </div>
       </div>
     </details>
@@ -205,7 +205,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
-<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+<input type="file" id="fontFile" multiple accept=".ttf,.otf,.woff,.woff2,font/*,application/font-sfnt,application/x-font-ttf,application/x-font-otf,application/octet-stream" hidden>
 
 <script src="app.js"></script>
 </body>
