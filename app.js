@@ -9,6 +9,7 @@
   const APP_TITLE = 'Key Label Generator';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
   const r4 = n => Math.round(n * 10000) / 10000;
@@ -261,7 +262,7 @@
     const n = gs.reduce((s, g) => s + g.n, 0);
     const res = pack(gs);
     let t;
-    if (res.error) t = '⚠ Label lebih besar dari area cetak';
+    if (res.error) t = `<span class="warn">${ic('alert')}Label lebih besar dari area cetak</span>`;
     else if (!n) t = 'Belum ada label';
     else if (gs.length > 1) t = `<b>${gs[0].n}</b> kepala + <b>${gs[1].n}</b> ring · ${res.pages.length} hal.`;
     else t = `<b>${n}</b> label · ${res.pages.length} halaman`;
@@ -439,8 +440,8 @@
   }
   function renderFontList() {
     $('#fontList').innerHTML = fontRecs.length
-      ? fontRecs.map(r => `<div class="font-item"><span>${esc(r.name)}</span><button type="button" class="icon-btn del" data-id="${esc(r.id)}" aria-label="Hapus font">✕</button></div>`).join('')
-      : '<div class="hint">Belum ada font impor.</div>';
+      ? fontRecs.map(r => `<div class="font-item"><span class="font-ic">${ic('type')}</span><span class="font-name">${esc(r.name)}</span><button type="button" class="icon-btn del" data-id="${esc(r.id)}" aria-label="Hapus font ${esc(r.name)}" title="Hapus font">${ic('trash')}</button></div>`).join('')
+      : '<div class="font-empty">Belum ada font impor.</div>';
   }
   function refreshFonts() { fixFonts(); renderFontList(); fillFontSelects(); schedule(); }
   const persistFonts = () => idb.set('fonts', fontRecs).catch(() => toast('Font dipakai, tetapi tidak bisa disimpan permanen'));
@@ -502,12 +503,14 @@
     const items = state.ring.items;
     $('#ringItems').innerHTML = items.map((it, i) =>
       `<div class="item${i === state.ring.active ? ' active' : ''}" data-i="${i}">
-        <div class="item-top"><span class="item-no">${i + 1}</span>
-          <label class="qty-l">Jumlah<input type="text" inputmode="numeric" class="qty" value="${it.qty || 1}"></label>
-          <button type="button" class="icon-btn dup" aria-label="Gandakan item">⧉</button>
-          <button type="button" class="icon-btn del" aria-label="Hapus item">✕</button></div>
-        <input type="text" class="in-main" placeholder="Teks utama, mis. X 1312 XZZ" value="${esc(it.main)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
-        <input type="text" class="in-foot" placeholder="Footer, mis. Mobil Pejabat" value="${esc(it.foot)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <div class="item-top"><span class="item-no">${i + 1}</span><span class="item-live">Dipratinjau</span>
+          <label class="qty-l"><span>Jumlah</span><input type="text" inputmode="numeric" class="qty" value="${it.qty || 1}" aria-label="Jumlah salinan item ${i + 1}"></label>
+          <button type="button" class="icon-btn dup" aria-label="Gandakan item ${i + 1}" title="Gandakan">${ic('copy')}</button>
+          <button type="button" class="icon-btn del" aria-label="Hapus item ${i + 1}" title="Hapus">${ic('trash')}</button></div>
+        <label class="mini"><span>Teks utama</span>
+          <input type="text" class="in-main" placeholder="mis. X 1312 XZZ" value="${esc(it.main)}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+        <label class="mini"><span>Footer</span>
+          <input type="text" class="in-foot" placeholder="mis. Mobil Pejabat" value="${esc(it.foot)}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       </div>`).join('');
   }
   function setActive(i) {
@@ -557,8 +560,10 @@
   // ---------- logo ----------
   function updateLogoUI() {
     const th = $('#logoThumb');
-    if (logo) { th.innerHTML = `<img src="${logo.url}" alt="Logo">`; } else { th.textContent = 'Belum ada logo'; }
-    $('#btnLogo').textContent = logo ? 'Ganti logo' : 'Unggah logo';
+    if (logo) { th.innerHTML = `<img src="${logo.url}" alt="Logo">`; }
+    else { th.innerHTML = `${ic('image')}<span>Belum ada logo</span>`; }
+    th.classList.toggle('has', !!logo);
+    $('#btnLogoText').textContent = logo ? 'Ganti logo' : 'Unggah logo';
     $('#btnLogoDel').hidden = !logo;
   }
   function setLogo(blob) {
@@ -631,21 +636,31 @@
     $('#fontFile').addEventListener('change', e => { importFonts(Array.from(e.target.files)); e.target.value = ''; });
     $('#fontList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) deleteFont(b.dataset.id); });
     renderFontList();
-    loadFonts();
+
+    // tahap persiapan (dilaporkan ke layar loading — lihat boot.js)
+    const boot = window.KLGBoot || { set() { }, ready() { } };
+    boot.set(25);
+    const pFonts = loadFonts();
 
     // logo tersimpan
-    idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });
+    const pLogo = idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });
 
     // muat font agar pengukuran teks akurat, lalu render ulang
+    let pWeb = Promise.resolve();
     if (document.fonts && document.fonts.load) {
       const loads = [];
       Object.keys(FONTS).forEach(k => {
         const f = FONTS[k].fam; if (!f) return;
         loads.push(document.fonts.load(`700 16px "${f}"`), document.fonts.load(`400 16px "${f}"`));
       });
-      Promise.allSettled(loads).then(schedule);
+      pWeb = Promise.allSettled(loads).then(schedule);
       if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', schedule);
     }
+    const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+    pWeb = wait(pWeb, 2500); // jangan menahan aplikasi bila font web lambat/offline
+    pWeb.then(() => boot.set(55));
+    Promise.allSettled([pFonts, pLogo]).then(() => boot.set(85));
+    Promise.allSettled([pWeb, pFonts, pLogo]).then(() => { schedule(); boot.ready(); });
 
     // PWA
     let deferred = null;

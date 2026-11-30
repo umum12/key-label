@@ -1,7 +1,7 @@
 /* Service worker — Key Label Generator
    Naikkan VERSION setiap kali file aplikasi diperbarui di GitHub Pages. */
-const VERSION = 'klg-v3';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+const VERSION = 'klg-v4';
+const SHELL = ['./', 'index.html', 'style.css', 'boot.js', 'app.js', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
