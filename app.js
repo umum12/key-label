@@ -32,7 +32,9 @@
   const defaults = () => ({
     v: 1,
     tab: 'head',
-    paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3, mode: 'single' },
+    paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3 },
+    layout: { include: { head: true, ring: true, photo: true }, arrange: 'auto' },
+    photos: [],
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '1.R1\n1.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
@@ -59,6 +61,14 @@
     try { s = merge(s, JSON.parse(localStorage.getItem(LS_KEY))); } catch (e) { /* abaikan */ }
     if (!Array.isArray(s.ring.items) || !s.ring.items.length) s.ring.items = defaults().ring.items;
     if (!(s.ring.active >= 0 && s.ring.active < s.ring.items.length)) s.ring.active = 0;
+    if (['head', 'ring', 'photo', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
+    if (['auto', 'order'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
+    s.photos = (Array.isArray(s.photos) ? s.photos : []).filter(p => p && typeof p.id === 'string' &&
+      isFinite(p.nw) && isFinite(p.nh) && p.nw > 0 && p.nh > 0 && isFinite(p.w) && isFinite(p.h) && p.w > 0 && p.h > 0)
+      .map(p => ({ id: p.id, name: String(p.name || 'Foto'), nw: p.nw, nh: p.nh, w: p.w, h: p.h,
+        fit: p.fit === 'fit' ? 'fit' : 'fill', zoom: Math.min(4, Math.max(1, +p.zoom || 1)),
+        ox: Math.min(1, Math.max(-1, +p.ox || 0)), oy: Math.min(1, Math.max(-1, +p.oy || 0)),
+        qty: Math.min(500, Math.max(1, Math.round(+p.qty || 1))) }));
     s.head.font = normFont(s.head.font, 'roboto-condensed');
     s.ring.font = normFont(s.ring.font, 'oswald');
     s.ring.fontFoot = normFont(s.ring.fontFoot, 'roboto-condensed');
@@ -183,53 +193,169 @@
     }
     return { w, h };
   }
-  const cfgOf = k => (k === 'head' ? state.head : state.ring);
+  const TAB_TITLE = { head: 'Kepala Kunci', ring: 'Label Key Ring', photo: 'Foto ke PDF', layout: 'Print Layout' };
+  const TABS = ['head', 'ring', 'photo', 'layout'];
+  const photoURLs = new Map(); // id → blob URL (blob-nya di IndexedDB)
+  const photoById = id => state.photos.find(p => p.id === id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
   function itemsOf(kind) {
     const out = [];
     if (kind === 'head') {
       const copies = Math.max(1, Math.round(state.head.copies || 1));
       headLines().forEach(t => { for (let i = 0; i < copies; i++) out.push(t); });
-      return out;
+    } else if (kind === 'ring') {
+      state.ring.items.forEach(it => {
+        if (!((it.main || '').trim() || (it.foot || '').trim())) return;
+        for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push(it);
+      });
+    } else {
+      state.photos.forEach(p => {
+        if (!photoURLs.has(p.id)) return;
+        for (let i = 0; i < Math.max(1, Math.round(p.qty || 1)); i++) out.push(p);
+      });
     }
-    state.ring.items.forEach(it => {
-      if (!((it.main || '').trim() || (it.foot || '').trim())) return;
-      for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push(it);
-    });
     return out;
   }
-  const kindsToPrint = () => (state.paper.mode === 'both' ? ['head', 'ring'] : [state.tab]);
-  const liteGroups = () => kindsToPrint()
-    .map(k => ({ kind: k, cfg: cfgOf(k), n: itemsOf(k).length })).filter(g => g.n > 0);
-  function buildGroup(kind) {
-    if (kind === 'head') {
-      const lines = headLines();
-      return { kind, cfg: state.head, items: itemsOf('head'), make: headFactory(lines), name: 'Label Kepala Kunci' };
-    }
-    return { kind, cfg: state.ring, items: itemsOf('ring'), make: ringFactory(), name: 'Label Key Ring' };
+  const dimOf = (kind, it) => (kind === 'head' ? state.head : kind === 'ring' ? state.ring : it);
+
+  // Urutan kelompok: Auto Arrange menaruh yang terbesar dulu agar sisa ruang terisi label kecil.
+  const arrangeFor = tab => ((tab === 'head' || tab === 'ring') ? 'order' : state.layout.arrange);
+  function kindsFor(tab, arrange) {
+    if (tab !== 'layout') return [tab];
+    return (arrange === 'auto' ? ['photo', 'ring', 'head'] : ['head', 'ring', 'photo']).filter(k => state.layout.include[k]);
   }
 
-  // Penyusun halaman: tiap kelompok label mulai di baris baru, label disusun kiri→kanan,
-  // lanjut ke baris/halaman berikutnya bila tidak muat. Ukuran label tidak pernah diubah.
-  function pack(groups) {
+  // Rencana cetak: kelompok → elemen → posisi tiap elemen per halaman.
+  function plan(tab, o) {
+    o = o || {};
+    const arrange = o.arrange || arrangeFor(tab);
+    const groups = kindsFor(tab, arrange).map(kind => {
+      let items = itemsOf(kind);
+      if (o.exclude && kind === 'photo') items = items.filter(p => p.id !== o.exclude);
+      return { kind, items };
+    }).filter(g => g.items.length);
+    const els = [];
+    groups.forEach((gr, gi) => gr.items.forEach((it, k) => {
+      const d = dimOf(gr.kind, it);
+      els.push({ gi, k, w: d.w, h: d.h });
+    }));
+    return { tab, arrange, groups, els, total: els.length, res: pack(els, arrange) };
+  }
+
+  // Ukuran elemen tidak pernah diubah; hanya posisinya yang dihitung.
+  function pack(els, arrange) {
     const { w: pw, h: ph } = paperSize();
-    const m = state.paper.margin, g = state.paper.gap, eps = 1e-6;
+    const m = state.paper.margin, g = state.paper.gap;
     const aw = pw - 2 * m, ah = ph - 2 * m;
-    for (const gr of groups) {
-      if (gr.cfg.w > aw + eps || gr.cfg.h > ah + eps) return { error: true, pw, ph };
+    if (aw <= 0 || ah <= 0) return { error: 'area', pw, ph };
+    const U = 100, maxW = Math.floor(aw * U + 1e-6), maxH = Math.floor(ah * U + 1e-6);
+    for (const e of els) {
+      if (Math.ceil(e.w * U - 1e-6) > maxW || Math.ceil(e.h * U - 1e-6) > maxH) return { error: 'size', pw, ph };
     }
-    const pages = [[]];
-    let x = 0, y = 0, rh = 0;
-    groups.forEach((gr, gi) => {
-      if (x > 0) { y += rh + g; x = 0; rh = 0; }
-      const w = gr.cfg.w, h = gr.cfg.h;
-      for (let k = 0; k < gr.n; k++) {
-        if (x > 0 && x + w > aw + eps) { y += rh + g; x = 0; rh = 0; }
-        if (y + h > ah + eps) { pages.push([]); x = 0; y = 0; rh = 0; }
-        pages[pages.length - 1].push({ gi, k, x: m + x, y: m + y });
-        x += w + g; rh = Math.max(rh, h);
-      }
+    return arrange === 'auto' ? packAuto(els, pw, ph, m, g, aw, ah) : packOrder(els, pw, ph, m, g, aw, ah);
+  }
+
+  // Berurutan: tiap kelompok mulai di baris baru, kiri→kanan, lalu baris/halaman berikutnya.
+  function packOrder(els, pw, ph, m, g, aw, ah) {
+    const eps = 1e-6, pages = [[]];
+    let x = 0, y = 0, rh = 0, lastG = -1;
+    els.forEach(e => {
+      if (e.gi !== lastG) { if (x > 0) { y += rh + g; x = 0; rh = 0; } lastG = e.gi; }
+      if (x > 0 && x + e.w > aw + eps) { y += rh + g; x = 0; rh = 0; }
+      if (y + e.h > ah + eps) { pages.push([]); x = 0; y = 0; rh = 0; }
+      pages[pages.length - 1].push({ gi: e.gi, k: e.k, x: r4(m + x), y: r4(m + y) });
+      x += e.w + g; rh = Math.max(rh, e.h);
     });
-    return { pw, ph, pages };
+    return { pw, ph, pages, free: null };
+  }
+
+  // Auto Arrange: MaxRects (posisi paling atas-kiri). Satuan bulat 0,01 cm agar tidak ada selisih desimal;
+  // setiap elemen "digemukkan" sebesar jarak antarlabel sehingga jarak otomatis terjaga.
+  function bestPos(free, w, h) {
+    let best = null;
+    for (const r of free) {
+      if (r.w >= w && r.h >= h && (!best || r.y < best.y || (r.y === best.y && r.x < best.x))) best = r;
+    }
+    return best && { x: best.x, y: best.y };
+  }
+  function placeRect(free, x, y, w, h) {
+    const out = [];
+    for (const r of free) {
+      if (x >= r.x + r.w || x + w <= r.x || y >= r.y + r.h || y + h <= r.y) { out.push(r); continue; }
+      if (x > r.x) out.push({ x: r.x, y: r.y, w: x - r.x, h: r.h });
+      if (x + w < r.x + r.w) out.push({ x: x + w, y: r.y, w: r.x + r.w - (x + w), h: r.h });
+      if (y > r.y) out.push({ x: r.x, y: r.y, w: r.w, h: y - r.y });
+      if (y + h < r.y + r.h) out.push({ x: r.x, y: y + h, w: r.w, h: r.y + r.h - (y + h) });
+    }
+    const keep = [];
+    for (let i = 0; i < out.length; i++) {
+      const a = out[i];
+      let inside = false;
+      for (let j = 0; j < out.length && !inside; j++) {
+        if (i === j) continue;
+        const b = out[j];
+        if (a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h &&
+          (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || j < i)) inside = true;
+      }
+      if (!inside) keep.push(a);
+    }
+    free.length = 0;
+    keep.forEach(r => free.push(r));
+  }
+  function packAuto(els, pw, ph, m, g, aw, ah) {
+    const U = 100, G = Math.round(g * U);
+    const AW = Math.floor(aw * U + 1e-6) + G, AH = Math.floor(ah * U + 1e-6) + G;
+    const pages = [];
+    const newPage = () => { const p = { free: [{ x: 0, y: 0, w: AW, h: AH }], cells: [] }; pages.push(p); return p; };
+    for (const e of els) {
+      const w = Math.ceil(e.w * U - 1e-6) + G, h = Math.ceil(e.h * U - 1e-6) + G;
+      let pos = null, pg = null;
+      for (const p of pages) { pos = bestPos(p.free, w, h); if (pos) { pg = p; break; } }
+      if (!pos) { pg = newPage(); pos = bestPos(pg.free, w, h); }
+      if (!pos) return { error: 'size', pw, ph };
+      placeRect(pg.free, pos.x, pos.y, w, h);
+      pg.cells.push({ gi: e.gi, k: e.k, x: r4(m + pos.x / U), y: r4(m + pos.y / U) });
+    }
+    if (!pages.length) newPage();
+    let best = null; // sisa ruang kosong terbesar (untuk saran ukuran foto)
+    pages.forEach((p, i) => p.free.forEach(r => {
+      const fw = (r.w - G) / U, fh = (r.h - G) / U;
+      if (fw > 0 && fh > 0 && (!best || fw * fh > best.w * best.h)) best = { w: fw, h: fh, page: i + 1 };
+    }));
+    return { pw, ph, pages: pages.map(p => p.cells), free: best };
+  }
+
+  // geometri foto di dalam bingkai (cm): "isi" = menutupi bingkai (di-crop), "muat" = utuh
+  function photoGeom(p) {
+    const W = p.w, H = p.h, r = p.nw / p.nh, isFit = p.fit === 'fit';
+    let iw, ih;
+    if (isFit) { if (r > W / H) { iw = W; ih = W / r; } else { ih = H; iw = H * r; } }
+    else { const z = Math.max(1, p.zoom || 1); if (r > W / H) { ih = H * z; iw = ih * r; } else { iw = W * z; ih = iw / r; } }
+    const ox = isFit ? 0 : (p.ox || 0), oy = isFit ? 0 : (p.oy || 0);
+    return { iw, ih, left: (W - iw) / 2 + ox * (iw - W) / 2, top: (H - ih) / 2 + oy * (ih - H) / 2 };
+  }
+  const photoImgStyle = p => {
+    const g = photoGeom(p);
+    return `left:${r4(g.left / p.w * 100)}%;top:${r4(g.top / p.h * 100)}%;width:${r4(g.iw / p.w * 100)}%;height:${r4(g.ih / p.h * 100)}%;`;
+  };
+  function photoFactory() {
+    return (p, pos) =>
+      `<div class="lb pf" style="width:${p.w}cm;height:${p.h}cm;${pos || ''}"><img src="${photoURLs.get(p.id)}" alt="" draggable="false" style="${photoImgStyle(p)}"></div>`;
+  }
+  const makerFor = kind => (kind === 'head' ? headFactory(headLines()) : kind === 'ring' ? ringFactory() : photoFactory());
+
+  // HTML lembar kertas (dipakai preview Layout dan halaman hasil → keduanya identik)
+  function sheetsHTML(pl) {
+    const makers = pl.groups.map(g => makerFor(g.kind));
+    const { res } = pl, n = res.pages.length;
+    return res.pages.map((cells, p) => {
+      const inner = cells.map(c =>
+        makers[c.gi](pl.groups[c.gi].items[c.k], `position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;`)).join('');
+      return `<div class="page-tag">Halaman ${p + 1} dari ${n}</div>` +
+        `<div class="sheet-wrap" data-w="${res.pw}" data-h="${res.ph}"><div class="sheet-scale">` +
+        `<div class="sheet" style="--sw:${res.pw}cm;--sh:${res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
+    }).join('');
   }
 
   // ---------- preview ----------
@@ -257,66 +383,86 @@
     el.innerHTML = scaled(ringFactory()(it), c.w, c.h, s);
   }
 
-  function updateSummary() {
-    const gs = liteGroups();
-    const n = gs.reduce((s, g) => s + g.n, 0);
-    const res = pack(gs);
+  function paperLabel() {
+    const s = paperSize(), p = state.paper;
+    return `${p.size === 'custom' ? 'Manual' : p.size} · ${fmt(s.w)}×${fmt(s.h)} cm · margin ${fmt(p.margin)} cm`;
+  }
+
+  function updateSummary(pl) {
+    const tab = state.tab, res = pl.res;
+    const noun = tab === 'photo' ? 'foto' : tab === 'layout' ? 'elemen' : 'label';
     let t;
-    if (res.error) t = `<span class="warn">${ic('alert')}Label lebih besar dari area cetak</span>`;
-    else if (!n) t = 'Belum ada label';
-    else if (gs.length > 1) t = `<b>${gs[0].n}</b> kepala + <b>${gs[1].n}</b> ring · ${res.pages.length} hal.`;
-    else t = `<b>${n}</b> label · ${res.pages.length} halaman`;
+    if (!pl.total) t = tab === 'photo' ? 'Belum ada foto' : tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Belum ada label';
+    else if (res.error) t = `<span class="warn">${ic('alert')}${res.error === 'area' ? 'Margin terlalu besar untuk kertas ini' : 'Ada elemen lebih besar dari area cetak'}</span>`;
+    else t = `<b>${pl.total}</b> ${noun} · ${res.pages.length} halaman`;
     $('#summary').innerHTML = t;
-    $('#btnGenerate').disabled = !!res.error || !n;
-    if (state.tab === 'head') $('#headCount').textContent = `${headLines().length} teks → ${itemsOf('head').length} label`;
+    $('#btnGenerate').disabled = !pl.total || !!res.error;
+    if (tab === 'head') $('#headCount').textContent = `${headLines().length} teks → ${itemsOf('head').length} label`;
+    if (tab === 'layout') {
+      $('#cntHead').textContent = `${itemsOf('head').length} label`;
+      $('#cntRing').textContent = `${itemsOf('ring').length} label`;
+      $('#cntPhoto').textContent = `${itemsOf('photo').length} foto`;
+    }
+    const pi = paperLabel();
+    $$('.paper-info').forEach(el => { el.textContent = pi; });
+  }
+
+  function renderLayoutPreview(pl) {
+    const box = $('#layoutPreview'), info = $('#layoutInfo'), free = $('#layoutFree');
+    if (!pl.total || pl.res.error) {
+      info.textContent = '';
+      free.hidden = true;
+      box.innerHTML = `<div class="empty-state">${ic(pl.res.error && pl.total ? 'alert' : 'layers')}<b>${pl.total ? 'Tidak bisa menyusun halaman' : 'Belum ada yang disusun'}</b>` +
+        `<span>${pl.total ? 'Ada elemen yang lebih besar dari area cetak. Kecilkan ukurannya atau ganti kertas/margin.' : 'Aktifkan Kepala Kunci, Key Ring, atau Foto di atas.'}</span></div>`;
+      return;
+    }
+    info.textContent = `${pl.total} elemen · ${pl.res.pages.length} hal.`;
+    box.innerHTML = sheetsHTML(pl);
+    fitSheets(box, Math.max(220, box.clientWidth - 24));
+    const f = pl.res.free;
+    free.hidden = !f || pl.arrange !== 'auto';
+    if (f) free.innerHTML = `${ic('maximize')}<span>Sisa ruang kosong terbesar: <b>${fmt(Math.floor(f.w * 10 + 1e-6) / 10)} × ${fmt(Math.floor(f.h * 10 + 1e-6) / 10)} cm</b> (hal. ${f.page})</span>`;
   }
 
   let raf = 0;
   function schedule() {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
-      try { state.tab === 'head' ? previewHead() : previewRing(); } catch (e) { console.error(e); }
-      updateSummary();
+      let pl;
+      try {
+        pl = plan(state.tab);
+        if (state.tab === 'head') previewHead();
+        else if (state.tab === 'ring') previewRing();
+        else if (state.tab === 'layout') renderLayoutPreview(pl);
+        else flagOversize();
+        updateSummary(pl);
+      } catch (e) { console.error(e); }
     });
   }
 
   // ---------- generate & hasil ----------
   let jobName = APP_TITLE;
+  const JOB_NAME = { head: 'Label Kepala Kunci', ring: 'Label Key Ring', photo: 'Foto ke PDF', layout: 'Print Layout' };
   function generate() {
-    const lite = liteGroups();
-    const total = lite.reduce((s, g) => s + g.n, 0);
-    if (!total) { toast('Isi teks label dulu'); return; }
-    if (total > 5000) { toast('Maksimal 5000 label sekali generate'); return; }
-    const res = pack(lite);
-    if (res.error) { toast('Label lebih besar dari area cetak. Kecilkan label/margin atau ganti kertas.'); return; }
-    const groups = lite.map(l => buildGroup(l.kind));
-    const pages = res.pages.length;
-    let html = '';
-    res.pages.forEach((cells, p) => {
-      const inner = cells.map(c => {
-        const gr = groups[c.gi];
-        return gr.make(gr.items[c.k], `position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;`);
-      }).join('');
-      html += `<div class="page-tag">Halaman ${p + 1} dari ${pages}</div>` +
-        `<div class="sheet-wrap" data-w="${res.pw}" data-h="${res.ph}"><div class="sheet-scale">` +
-        `<div class="sheet" style="--sw:${res.pw}cm;--sh:${res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
-    });
-    $('#printArea').innerHTML = html;
+    const pl = plan(state.tab);
+    if (!pl.total) { toast(state.tab === 'photo' ? 'Tambahkan foto dulu' : state.tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Isi teks label dulu'); return; }
+    if (pl.total > 5000) { toast('Maksimal 5000 elemen sekali generate'); return; }
+    if (pl.res.error) { toast(pl.res.error === 'area' ? 'Margin terlalu besar untuk kertas ini.' : 'Ada elemen lebih besar dari area cetak. Kecilkan ukuran atau ganti kertas.'); return; }
+    const res = pl.res, pages = res.pages.length;
+    $('#printArea').innerHTML = sheetsHTML(pl);
     $('#pageStyle').textContent = `@page{size:${res.pw}cm ${res.ph}cm;margin:0}`;
     const pn = state.paper.size === 'custom' ? 'Manual' : state.paper.size;
-    const parts = groups.length > 1
-      ? `${groups[0].items.length} kepala kunci + ${groups[1].items.length} key ring`
-      : `${total} label`;
+    const NAME = { head: 'kepala kunci', ring: 'key ring', photo: 'foto' };
+    const parts = pl.groups.length === 1 && pl.groups[0].kind !== 'photo' && state.tab !== 'layout'
+      ? `${pl.total} label`
+      : pl.groups.map(g => `${g.items.length} ${NAME[g.kind]}`).join(' + ');
     $('#rvInfo').textContent = `${parts} · ${pages} halaman · Kertas ${pn} (${fmt(res.pw)}×${fmt(res.ph)} cm)`;
-    jobName = groups.length > 1 ? 'Label Kunci (gabungan)' : groups[0].name;
+    jobName = pl.groups.length > 1 ? JOB_NAME.layout : JOB_NAME[state.tab];
     openResult();
   }
 
-  function fitSheets() {
-    const rv = $('#resultView');
-    if (rv.hidden) return;
-    const avail = Math.min(rv.clientWidth - 24, 680);
-    $$('.sheet-wrap').forEach(w => {
+  function fitSheets(root, avail) {
+    $$('.sheet-wrap', root).forEach(w => {
       const pw = +w.dataset.w, ph = +w.dataset.h;
       const s = avail / (pw * PX_CM);
       w.style.width = r4(pw * PX_CM * s) + 'px';
@@ -324,12 +470,17 @@
       w.firstElementChild.style.transform = `scale(${r4(s)})`;
     });
   }
+  function fitResult() {
+    const rv = $('#resultView');
+    if (rv.hidden) return;
+    fitSheets($('#printArea'), Math.min(rv.clientWidth - 28, 680));
+  }
   function openResult() {
     $('#resultView').hidden = false;
     document.body.classList.add('result-open');
     $('#resultView').scrollTop = 0;
     try { history.pushState({ r: 1 }, ''); } catch (e) { /* abaikan */ }
-    fitSheets();
+    fitResult();
   }
   function closeResult(fromPop) {
     if ($('#resultView').hidden) return;
@@ -340,6 +491,7 @@
   }
   async function doPrint() {
     try { await document.fonts.ready; } catch (e) { /* abaikan */ }
+    try { await Promise.all($$('#printArea img').map(i => (i.decode ? i.decode().catch(() => { }) : null))); } catch (e) { /* abaikan */ }
     const d = new Date();
     const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     document.title = `${jobName} ${ds}`;
@@ -357,7 +509,7 @@
   }
   function syncEls() {
     $$('[data-bind]').forEach(writeEl);
-    $$('.seg').forEach(s => {
+    $$('.seg[data-seg]').forEach(s => {
       const v = getPath(state, s.dataset.seg);
       $$('button', s).forEach(b => b.classList.toggle('on', b.dataset.v === v));
     });
@@ -381,6 +533,8 @@
       state.paper.h = PAPERS[state.paper.size][1];
       $$('[data-bind="paper.w"],[data-bind="paper.h"]').forEach(writeEl);
     }
+    // input lain yang terikat ke data yang sama ikut diperbarui
+    $$('[data-bind="' + path + '"]').forEach(el => { if (el !== document.activeElement) writeEl(el); });
     syncOut(); syncVis(); schedule(); save();
   }
   function bindAll() {
@@ -405,7 +559,7 @@
     });
     document.addEventListener('click', e => {
       const b = e.target.closest('.seg button');
-      if (!b) return;
+      if (!b || !b.parentElement.dataset.seg) return;
       const seg = b.parentElement, path = seg.dataset.seg;
       setPath(state, path, b.dataset.v);
       $$('button', seg).forEach(x => x.classList.toggle('on', x === b));
@@ -487,15 +641,20 @@
     await persistFonts(); refreshFonts();
   }
 
-  // ---------- tab ----------
+  // ---------- navigasi (bottom nav) ----------
   function applyTab() {
-    $$('.tab').forEach(t => {
+    $$('.nav-item[data-tab]').forEach(t => {
       const on = t.dataset.tab === state.tab;
       t.classList.toggle('active', on);
-      t.setAttribute('aria-selected', on);
+      t.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    $('#panel-head').hidden = state.tab !== 'head';
-    $('#panel-ring').hidden = state.tab !== 'ring';
+    TABS.forEach(k => { $('#panel-' + k).hidden = state.tab !== k; });
+    $('#pageTitle').textContent = TAB_TITLE[state.tab];
+    document.body.dataset.tab = state.tab;
+  }
+  function setTab(t) {
+    if (TABS.indexOf(t) < 0) return;
+    state.tab = t; applyTab(); schedule(); save(); window.scrollTo(0, 0);
   }
 
   // ---------- daftar item key ring ----------
@@ -589,23 +748,270 @@
     } catch (e) { toast('Gambar tidak bisa dibaca'); }
   }
 
+  // ---------- foto (impor, resize lokal, crop, urutan) ----------
+  const MAX_PHOTOS = 60, PHOTO_MAXPX = 2600; // 2600 px ≈ 300 dpi pada lebar A4
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const floor1 = v => Math.max(0.5, Math.floor(v * 10 + 1e-6) / 10);
+  const areaCm = () => { const s = paperSize(), m = state.paper.margin; return { w: Math.max(0.5, s.w - 2 * m), h: Math.max(0.5, s.h - 2 * m) }; };
+  let flashId = null;
+
+  async function loadPhotos() {
+    const ok = [];
+    for (const p of state.photos) {
+      try {
+        const b = await idb.get('photo:' + p.id);
+        if (b) { photoURLs.set(p.id, URL.createObjectURL(b)); ok.push(p); }
+      } catch (e) { /* lewati */ }
+    }
+    if (ok.length !== state.photos.length) { state.photos = ok; save(); }
+    renderPhotos(); schedule();
+  }
+
+  async function addOnePhoto(file) {
+    const bmp = await createImageBitmap(file); // orientasi EXIF dihormati browser
+    const sc = Math.min(1, PHOTO_MAXPX / Math.max(bmp.width, bmp.height));
+    const cw = Math.max(1, Math.round(bmp.width * sc)), ch = Math.max(1, Math.round(bmp.height * sc));
+    const cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    const c2 = cv.getContext('2d');
+    c2.fillStyle = '#fff'; c2.fillRect(0, 0, cw, ch);
+    c2.drawImage(bmp, 0, 0, cw, ch);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+    cv.width = cv.height = 0; // lepas memori kanvas
+    if (!blob) throw new Error('blob');
+    const id = newId();
+    let saved = true;
+    try { await idb.set('photo:' + id, blob); } catch (e) { saved = false; }
+    photoURLs.set(id, URL.createObjectURL(blob));
+    const a = areaCm();
+    let w = Math.min(6, a.w), h = w * ch / cw;
+    if (h > a.h) { h = a.h; w = h * cw / ch; }
+    state.photos.push({ id, name: (file.name || 'Foto').replace(/\.[^.]+$/, '').slice(0, 60) || 'Foto',
+      nw: cw, nh: ch, w: floor1(w), h: floor1(h), fit: 'fill', zoom: 1, ox: 0, oy: 0, qty: 1 });
+    return saved;
+  }
+  async function addPhotos(files) {
+    const list = Array.from(files).filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name));
+    if (!list.length) { toast('Pilih file gambar (JPG, PNG, atau WebP)'); return; }
+    const room = MAX_PHOTOS - state.photos.length;
+    if (room <= 0) { toast(`Maksimal ${MAX_PHOTOS} foto`); return; }
+    const take = list.slice(0, room);
+    let n = 0, bad = 0, unsaved = 0;
+    for (let i = 0; i < take.length; i++) {
+      toast(`Memproses foto ${i + 1} dari ${take.length}...`, 60000);
+      try { if (!(await addOnePhoto(take[i]))) unsaved++; n++; } catch (e) { bad++; }
+      await new Promise(r => setTimeout(r, 0)); // beri napas ke UI
+    }
+    save(); renderPhotos(); schedule();
+    let m = n ? `${n} foto ditambahkan` : 'Foto tidak bisa dibaca';
+    if (bad && n) m += `, ${bad} gagal`;
+    if (list.length > take.length) m += ` (batas ${MAX_PHOTOS} foto)`;
+    if (unsaved) m += ' — tidak bisa disimpan permanen';
+    toast(m);
+  }
+
+  function paintCrop(el, p) {
+    if (!el) return;
+    const s = 128 / Math.max(p.w, p.h);
+    el.style.width = Math.max(24, Math.round(p.w * s)) + 'px';
+    el.style.height = Math.max(24, Math.round(p.h * s)) + 'px';
+    el.firstElementChild.style.cssText = photoImgStyle(p);
+  }
+  function flagOversize() {
+    const a = areaCm();
+    $$('#photoList .ph').forEach(card => {
+      const p = photoById(card.dataset.id);
+      card.classList.toggle('over', !!p && (p.w > a.w + 1e-6 || p.h > a.h + 1e-6));
+    });
+  }
+  function photoCard(p, i) {
+    const last = i === state.photos.length - 1;
+    return `<div class="ph${p.fit === 'fit' ? ' is-fit' : ''}${flashId === p.id ? ' moved' : ''}" data-id="${p.id}">
+      <div class="ph-top"><span class="item-no">${i + 1}</span><span class="ph-name">${esc(p.name)}</span>
+        <button type="button" class="icon-btn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Naikkan urutan" title="Naikkan">${ic('up')}</button>
+        <button type="button" class="icon-btn" data-act="down" ${last ? 'disabled' : ''} aria-label="Turunkan urutan" title="Turunkan">${ic('down')}</button>
+        <button type="button" class="icon-btn del" data-act="del" aria-label="Hapus foto" title="Hapus">${ic('trash')}</button></div>
+      <div class="ph-body">
+        <div class="ph-cropwrap"><div class="ph-crop"><img src="${photoURLs.get(p.id)}" alt="" draggable="false"></div>
+          <div class="ph-hint">Geser foto untuk atur posisi</div></div>
+        <div class="ph-fields">
+          <label class="mini"><span>Lebar (cm)</span><input type="text" inputmode="decimal" class="ph-w" value="${fmt(p.w)}"></label>
+          <label class="mini"><span>Tinggi (cm)</span><input type="text" inputmode="decimal" class="ph-h" value="${fmt(p.h)}"></label>
+          <div class="ph-over">${ic('alert')}Melebihi area kertas</div>
+        </div>
+      </div>
+      <div class="seg ph-seg">
+        <button type="button" data-act="fit" data-v="fill" class="${p.fit === 'fit' ? '' : 'on'}">Isi &amp; crop</button>
+        <button type="button" data-act="fit" data-v="fit" class="${p.fit === 'fit' ? 'on' : ''}">Muat utuh</button>
+      </div>
+      <div class="ph-zoom-row"><label class="field"><span>Zoom <b class="ph-zv">${fmt(p.zoom)}×</b></span>
+        <input type="range" class="ph-zoom" min="1" max="4" step="0.05" value="${p.zoom}"></label>
+        <button type="button" class="btn-link" data-act="reset">Reset posisi</button></div>
+      <div class="ph-foot">
+        <label class="qty-l"><span>Jumlah</span><input type="text" inputmode="numeric" class="ph-qty" value="${p.qty}" aria-label="Jumlah salinan"></label>
+        <button type="button" class="btn" data-act="rest">${ic('maximize')}Isi sisa ruang</button>
+      </div>
+    </div>`;
+  }
+  function renderPhotos() {
+    const box = $('#photoList');
+    $('#photoCount').textContent = state.photos.length ? `${state.photos.length} foto` : '';
+    if (!state.photos.length) {
+      box.innerHTML = `<div class="empty-state card">${ic('image')}<b>Belum ada foto</b><span>Tambahkan foto dari galeri untuk dicetak sendiri atau digabung dengan label di menu Layout.</span></div>`;
+      return;
+    }
+    box.innerHTML = state.photos.map(photoCard).join('');
+    $$('#photoList .ph').forEach(card => paintCrop($('.ph-crop', card), photoById(card.dataset.id)));
+    flagOversize();
+    if (flashId) {
+      const el = $(`#photoList .ph[data-id="${flashId}"]`);
+      if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      flashId = null;
+    }
+  }
+
+  // Isi sisa ruang: ukuran foto = ruang kosong terbesar yang tersisa (label & foto lain tidak bergeser ke halaman baru)
+  function fillRest(p) {
+    const base = plan('layout', { exclude: p.id, arrange: 'auto' });
+    if (base.res.error) { toast('Ada elemen yang melebihi area cetak'); return; }
+    const f = base.res.free;
+    if (!f) { toast('Tidak ada ruang kosong tersisa'); return; }
+    const basePages = base.res.pages.length;
+    let w = floor1(f.w), h = floor1(f.h);
+    if (p.fit === 'fit') {
+      const r = p.nw / p.nh;
+      if (r > w / h) h = floor1(w / r); else w = floor1(h * r);
+    }
+    const keep = { w: p.w, h: p.h, qty: p.qty };
+    p.qty = 1;
+    let ok = false;
+    for (let t = 0; t < 14; t++) {
+      p.w = w; p.h = h;
+      const chk = plan('layout', { arrange: 'auto' });
+      if (!chk.res.error && chk.res.pages.length <= basePages) { ok = true; break; }
+      w = floor1(w * 0.94); h = floor1(h * 0.94);
+    }
+    p.qty = keep.qty;
+    if (!ok) { p.w = keep.w; p.h = keep.h; toast('Sisa ruang terlalu kecil untuk foto'); return; }
+    const card = $(`#photoList .ph[data-id="${p.id}"]`);
+    if (card) { $('.ph-w', card).value = fmt(p.w); $('.ph-h', card).value = fmt(p.h); paintCrop($('.ph-crop', card), p); }
+    flagOversize(); schedule(); save();
+    toast(`Ukuran foto: ${fmt(p.w)} × ${fmt(p.h)} cm`);
+  }
+
+  async function deletePhoto(id) {
+    const p = photoById(id); if (!p) return;
+    if (!confirm(`Hapus foto "${p.name}"?`)) return;
+    const u = photoURLs.get(id); if (u) URL.revokeObjectURL(u);
+    photoURLs.delete(id);
+    state.photos = state.photos.filter(x => x.id !== id);
+    try { await idb.del('photo:' + id); } catch (e) { /* abaikan */ }
+    renderPhotos(); schedule(); save();
+  }
+
+  function bindPhotos() {
+    const box = $('#photoList');
+    box.addEventListener('input', e => {
+      const card = e.target.closest('.ph'); if (!card) return;
+      const p = photoById(card.dataset.id); if (!p) return;
+      const cl = e.target.classList;
+      if (cl.contains('ph-w') || cl.contains('ph-h')) {
+        const v = parseFloat(String(e.target.value).replace(',', '.'));
+        if (!isFinite(v) || v < 0.5 || v > 100) { cl.add('invalid'); return; }
+        cl.remove('invalid');
+        p[cl.contains('ph-w') ? 'w' : 'h'] = v;
+        paintCrop($('.ph-crop', card), p); flagOversize();
+      } else if (cl.contains('ph-qty')) {
+        p.qty = clamp(parseInt(e.target.value, 10) || 1, 1, 500);
+      } else if (cl.contains('ph-zoom')) {
+        p.zoom = parseFloat(e.target.value) || 1;
+        $('.ph-zv', card).textContent = fmt(p.zoom) + '×';
+        paintCrop($('.ph-crop', card), p);
+      } else return;
+      schedule(); save();
+    });
+    box.addEventListener('change', e => {
+      const cl = e.target.classList;
+      if (!cl.contains('invalid') && !cl.contains('ph-qty')) return;
+      const card = e.target.closest('.ph'), p = card && photoById(card.dataset.id); if (!p) return;
+      cl.remove('invalid');
+      if (cl.contains('ph-w')) e.target.value = fmt(p.w);
+      else if (cl.contains('ph-h')) e.target.value = fmt(p.h);
+      else if (cl.contains('ph-qty')) e.target.value = p.qty;
+    });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+      const card = b.closest('.ph'), p = card && photoById(card.dataset.id); if (!p) return;
+      const act = b.dataset.act, i = state.photos.indexOf(p);
+      if (act === 'up' || act === 'down') {
+        const j = act === 'up' ? i - 1 : i + 1;
+        if (j < 0 || j >= state.photos.length) return;
+        state.photos[i] = state.photos[j]; state.photos[j] = p;
+        flashId = p.id; renderPhotos(); schedule(); save();
+      } else if (act === 'del') deletePhoto(p.id);
+      else if (act === 'fit') {
+        p.fit = b.dataset.v;
+        card.classList.toggle('is-fit', p.fit === 'fit');
+        $$('.ph-seg button', card).forEach(x => x.classList.toggle('on', x === b));
+        paintCrop($('.ph-crop', card), p); schedule(); save();
+      } else if (act === 'reset') {
+        p.zoom = 1; p.ox = 0; p.oy = 0;
+        $('.ph-zoom', card).value = 1; $('.ph-zv', card).textContent = fmt(1) + '×';
+        paintCrop($('.ph-crop', card), p); schedule(); save();
+      } else if (act === 'rest') fillRest(p);
+    });
+
+    // geser foto di dalam bingkai (crop & posisi)
+    let pan = null;
+    box.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.ph-crop'); if (!el) return;
+      const p = photoById(el.closest('.ph').dataset.id);
+      if (!p || p.fit === 'fit') return;
+      const g = photoGeom(p);
+      pan = { p, el, x: e.clientX, y: e.clientY, ox: p.ox || 0, oy: p.oy || 0,
+        pxcm: el.clientWidth / p.w, rx: (g.iw - p.w) / 2, ry: (g.ih - p.h) / 2 };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+      el.classList.add('panning');
+    });
+    box.addEventListener('pointermove', e => {
+      if (!pan) return;
+      const dx = (e.clientX - pan.x) / pan.pxcm, dy = (e.clientY - pan.y) / pan.pxcm;
+      if (pan.rx > 1e-6) pan.p.ox = clamp(pan.ox + dx / pan.rx, -1, 1);
+      if (pan.ry > 1e-6) pan.p.oy = clamp(pan.oy + dy / pan.ry, -1, 1);
+      paintCrop(pan.el, pan.p);
+    });
+    const endPan = () => { if (!pan) return; pan.el.classList.remove('panning'); pan = null; schedule(); save(); };
+    box.addEventListener('pointerup', endPan);
+    box.addEventListener('pointercancel', endPan);
+
+    $('#btnAddPhotos').addEventListener('click', () => $('#photoFile').click());
+    $('#photoFile').addEventListener('change', e => { addPhotos(e.target.files); e.target.value = ''; });
+  }
+
   // ---------- reset ----------
   async function resetAll() {
-    if (!confirm('Kembalikan semua pengaturan ke default? Teks dan logo akan dihapus (font impor tetap tersimpan).')) return;
+    if (!confirm('Kembalikan semua pengaturan ke default? Teks, logo, dan foto akan dihapus (font impor tetap tersimpan).')) return;
+    const oldPhotos = state.photos.slice();
     state = defaults();
+    oldPhotos.forEach(p => {
+      const u = photoURLs.get(p.id); if (u) URL.revokeObjectURL(u);
+      idb.del('photo:' + p.id).catch(() => { });
+    });
+    photoURLs.clear();
     setLogo(null);
     try { await idb.del('logo'); } catch (e) { /* abaikan */ }
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* abaikan */ }
-    syncEls(); renderItems(); applyTab(); schedule();
+    syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
     toast('Pengaturan dikembalikan ke default');
   }
 
   // ---------- toast ----------
   let tt = 0;
-  function toast(m) {
+  function toast(m, ms) {
     const t = $('#toast');
     t.textContent = m; t.classList.add('show');
-    clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2800);
+    clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), ms || 2800);
   }
 
   // ---------- init ----------
@@ -613,11 +1019,11 @@
     fillFontSelects();
     bindAll();
     bindItems();
-    syncEls(); renderItems(); applyTab(); schedule();
+    bindPhotos();
+    syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
 
-    $$('.tab').forEach(t => t.addEventListener('click', () => {
-      state.tab = t.dataset.tab; applyTab(); schedule(); save(); window.scrollTo(0, 0);
-    }));
+    $$('.nav-item[data-tab]').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
+    document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) setTab(g.dataset.goto); });
     $('#btnGenerate').addEventListener('click', generate);
     $('#btnPrint').addEventListener('click', doPrint);
     $('#btnBack').addEventListener('click', () => closeResult(false));
@@ -629,7 +1035,7 @@
     });
 
     window.addEventListener('popstate', () => closeResult(true));
-    window.addEventListener('resize', () => { fitSheets(); schedule(); });
+    window.addEventListener('resize', () => { fitResult(); schedule(); });
     window.addEventListener('afterprint', () => { document.title = APP_TITLE; });
 
     $('#btnFontImport').addEventListener('click', () => $('#fontFile').click());
@@ -644,6 +1050,7 @@
 
     // logo tersimpan
     const pLogo = idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });
+    const pPhotos = loadPhotos().catch(() => { });
 
     // muat font agar pengukuran teks akurat, lalu render ulang
     let pWeb = Promise.resolve();
@@ -659,8 +1066,8 @@
     const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
     pWeb = wait(pWeb, 2500); // jangan menahan aplikasi bila font web lambat/offline
     pWeb.then(() => boot.set(55));
-    Promise.allSettled([pFonts, pLogo]).then(() => boot.set(85));
-    Promise.allSettled([pWeb, pFonts, pLogo]).then(() => { schedule(); boot.ready(); });
+    Promise.allSettled([pFonts, pLogo, pPhotos]).then(() => boot.set(85));
+    Promise.allSettled([pWeb, pFonts, pLogo, pPhotos]).then(() => { schedule(); boot.ready(); });
 
     // PWA
     let deferred = null;

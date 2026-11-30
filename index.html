@@ -48,6 +48,11 @@
     <symbol id="i-portrait" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/></symbol>
     <symbol id="i-landscape" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/></symbol>
     <symbol id="i-single" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6"/><path d="M9 12h6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
   </defs>
 </svg>
 
@@ -87,7 +92,7 @@
           <span class="brand-mark" aria-hidden="true"><svg class="ic"><use href="#i-tag"/></svg></span>
           <div class="brand-txt">
             <h1>Key Label Generator</h1>
-            <span>Label kunci siap cetak</span>
+            <span id="pageTitle">Kepala Kunci</span>
           </div>
         </div>
         <div class="appbar-actions">
@@ -95,10 +100,6 @@
           <button class="icon-btn" id="btnReset" type="button" aria-label="Reset ke default" title="Reset ke default"><svg class="ic"><use href="#i-reset"/></svg></button>
         </div>
       </div>
-      <nav class="tabs" role="tablist" aria-label="Jenis label">
-        <button class="tab active" role="tab" data-tab="head" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kepala Kunci</span></button>
-        <button class="tab" role="tab" data-tab="ring" type="button"><svg class="ic"><use href="#i-tag"/></svg><span>Label Key Ring</span></button>
-      </nav>
     </div>
   </header>
 
@@ -144,8 +145,11 @@
           <label class="field"><span>Font</span>
             <select data-bind="head.font" data-fonts></select></label>
           <label class="check"><span>Teks tebal (Bold)</span><input type="checkbox" data-bind="head.bold"></label>
+          <div class="hint hint-font">Ingin font sendiri? <button type="button" class="btn-link" data-goto="layout">Impor di menu Layout</button></div>
         </div>
       </details>
+
+      <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-file"/></svg><span class="paper-info"></span><span class="pl-go">Ubah<svg class="ic"><use href="#i-chevron"/></svg></span></button>
     </section>
 
     <!-- ================= KEY RING ================= -->
@@ -204,25 +208,59 @@
           <label class="check"><span>Footer tebal (Bold)</span><input type="checkbox" data-bind="ring.boldFoot"></label>
           <label class="field"><span>Ukuran maks. footer <b data-out="ring.footPct" data-unit="%"></b></span>
             <input type="range" data-bind="ring.footPct" min="8" max="25" step="1"></label>
+          <div class="hint hint-font">Ingin font sendiri? <button type="button" class="btn-link" data-goto="layout">Impor di menu Layout</button></div>
         </div>
       </details>
+
+      <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-file"/></svg><span class="paper-info"></span><span class="pl-go">Ubah<svg class="ic"><use href="#i-chevron"/></svg></span></button>
     </section>
 
-    <!-- ================= ISI CETAKAN & KERTAS (dipakai bersama) ================= -->
-    <div class="section-label">Pengaturan cetak</div>
 
-    <div class="card">
-      <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Isi cetakan</span><span class="hint">satu file PDF</span></div>
-      <div class="seg" data-seg="paper.mode">
-        <button type="button" data-v="single"><svg class="ic"><use href="#i-single"/></svg>Tab ini saja</button>
-        <button type="button" data-v="both"><svg class="ic"><use href="#i-layers"/></svg>Gabung keduanya</button>
+    <!-- ================= FOTO ================= -->
+    <section id="panel-photo" class="panel" hidden>
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span>Foto</span><span class="chip" id="photoCount"></span></div>
+        <button class="btn btn-add big" id="btnAddPhotos" type="button"><svg class="ic"><use href="#i-plus"/></svg>Pilih foto dari galeri</button>
+        <div class="hint note">Bisa pilih banyak foto sekaligus. Foto diperkecil dan diproses di perangkat, tidak ada yang diunggah ke server.</div>
       </div>
-      <div class="hint note">“Gabung keduanya”: Kepala Kunci dan Key Ring dicetak dalam satu dokumen, ukuran asli tetap.</div>
-    </div>
 
-    <details class="card acc" id="paperBox">
-      <summary><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Kertas, tata letak &amp; font</span><svg class="ic chev"><use href="#i-chevron"/></svg></summary>
-      <div class="acc-body">
+      <div id="photoList"></div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-ruler"/></svg></span>Jarak &amp; kertas</span></div>
+        <label class="field"><span>Jarak antar foto (cm)</span>
+          <input type="text" inputmode="decimal" data-bind="paper.gap" data-type="num" data-min="0" data-max="5"></label>
+        <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-file"/></svg><span class="paper-info"></span><span class="pl-go">Ubah<svg class="ic"><use href="#i-chevron"/></svg></span></button>
+      </div>
+    </section>
+
+    <!-- ================= LAYOUT ================= -->
+    <section id="panel-layout" class="panel" hidden>
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Isi cetakan</span><span class="hint">satu layout, satu PDF</span></div>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-key"/></svg></span><span class="inc-t"><b>Kepala Kunci</b><small id="cntHead">0 label</small></span><input type="checkbox" data-bind="layout.include.head"></label>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span><span class="inc-t"><b>Key Ring</b><small id="cntRing">0 label</small></span><input type="checkbox" data-bind="layout.include.ring"></label>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span><span class="inc-t"><b>Foto</b><small id="cntPhoto">0 foto</small></span><input type="checkbox" data-bind="layout.include.photo"></label>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-sparkles"/></svg></span>Susunan</span></div>
+        <div class="seg" data-seg="layout.arrange">
+          <button type="button" data-v="auto"><svg class="ic"><use href="#i-sparkles"/></svg>Auto Arrange</button>
+          <button type="button" data-v="order"><svg class="ic"><use href="#i-list"/></svg>Berurutan</button>
+        </div>
+        <div class="hint note" data-show="layout.arrange=auto">Elemen terbesar ditaruh dulu, lalu sisa ruang diisi label kecil agar kertas hemat. Ukuran fisik tiap elemen tetap, tidak bertumpuk, dan tidak keluar batas kertas.</div>
+        <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, lalu Foto. Setiap kelompok mulai di baris baru.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-eye"/></svg></span>Preview halaman</span><span class="chip" id="layoutInfo"></span></div>
+        <div class="pages" id="layoutPreview"></div>
+        <div class="free-note" id="layoutFree" hidden></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Kertas &amp; jarak</span></div>
         <label class="field"><span>Ukuran kertas</span>
           <select data-bind="paper.size">
             <option value="A5">A5 (14,8 × 21 cm)</option>
@@ -242,25 +280,33 @@
           </div>
         </div>
         <div class="row2">
-          <label class="field"><span>Margin halaman (cm)</span>
+          <label class="field last"><span>Margin halaman (cm)</span>
             <input type="text" inputmode="decimal" data-bind="paper.margin" data-type="num" data-min="0" data-max="5"></label>
-          <label class="field"><span>Jarak antarlabel (cm)</span>
+          <label class="field last"><span>Jarak antarlabel (cm)</span>
             <input type="text" inputmode="decimal" data-bind="paper.gap" data-type="num" data-min="0" data-max="5"></label>
         </div>
-        <div class="field last font-box"><span>Font tambahan</span>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-type"/></svg></span>Font tambahan</span></div>
+        <div class="font-box">
           <button class="btn" id="btnFontImport" type="button"><svg class="ic"><use href="#i-upload"/></svg>Impor font dari perangkat</button>
           <div class="hint">Pilih file font sendiri (.ttf, .otf, .woff, .woff2). Font tersimpan di perangkat dan langsung muncul di semua daftar font. Periksa lisensi font Anda.</div>
           <div id="fontList"></div>
         </div>
       </div>
-    </details>
+    </section>
   </main>
 
-  <div class="bottombar">
-    <div class="bottombar-in">
-      <div class="summary" id="summary"></div>
-      <button class="btn-primary" id="btnGenerate" type="button"><svg class="ic"><use href="#i-sparkles"/></svg>Generate</button>
-    </div>
+  <div class="bottomnav">
+    <div class="navinfo" id="summary"></div>
+    <nav class="navbar" aria-label="Menu utama">
+      <button class="nav-item active" data-tab="head" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kepala</span></button>
+      <button class="nav-item" data-tab="ring" type="button"><svg class="ic"><use href="#i-tag"/></svg><span>Key Ring</span></button>
+      <button class="nav-fab" id="btnGenerate" type="button" aria-label="Generate"><span class="fab-ic"><svg class="ic"><use href="#i-sparkles"/></svg></span><span>Generate</span></button>
+      <button class="nav-item" data-tab="photo" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Foto</span></button>
+      <button class="nav-item" data-tab="layout" type="button"><svg class="ic"><use href="#i-layout"/></svg><span>Layout</span></button>
+    </nav>
   </div>
 </div>
 
@@ -286,6 +332,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="photoFile" accept="image/*" multiple hidden>
 <input type="file" id="fontFile" multiple accept=".ttf,.otf,.woff,.woff2,font/*,application/font-sfnt,application/x-font-ttf,application/x-font-otf,application/octet-stream" hidden>
 
 <script src="app.js"></script>

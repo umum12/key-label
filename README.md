@@ -10,9 +10,13 @@ Tanpa backend, tanpa login. Semua data tersimpan di perangkat (localStorage + In
 2. Settings → Pages → Source: *Deploy from a branch* → Branch `main` / folder `/ (root)`.
 3. Buka `https://<username>.github.io/<repo>/` di Chrome HP, lalu pilih **Pasang / Add to Home screen**.
 
-## Satu PDF untuk Kepala Kunci + Key Ring
-Di bagian **Isi cetakan**, pilih **Gabung keduanya**. Kepala Kunci dicetak lebih dulu, lalu Key Ring di baris baru
-(satu halaman bila muat, lanjut ke halaman berikut bila tidak). Ukuran fisik tiap label tetap.
+## Menu (bottom navigation)
+- **Kepala** — label kepala kunci. **Key Ring** — label key ring dengan logo. Generate di sini mencetak tab itu saja.
+- **Foto** — pilih banyak foto dari galeri; tiap foto punya lebar/tinggi (cm), mode *Isi & crop* (zoom + geser untuk crop dan posisi) atau *Muat utuh*, jumlah salinan, urutan (naik/turun), dan hapus. Tombol **Isi sisa ruang** mengubah ukuran foto menjadi ruang kosong terbesar di kertas.
+- **Layout** — gabungkan Kepala Kunci, Key Ring, dan Foto dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
+- Tombol **Generate** (tengah) membuka hasil lalu **Print / Preview** → pilih *Save as PDF* di dialog cetak (skala 100%).
+
+Foto diperkecil (maks. 2600 px) dan disimpan di IndexedDB perangkat; semua proses lokal, tanpa backend.
 
 ## Font
 Bawaan (Google Fonts): Roboto Condensed, Oswald, Barlow Condensed, Archivo, Open Sans, Montserrat, Roboto Mono, dan Sistem.
@@ -23,7 +27,7 @@ Periksa lisensi font sebelum dipakai.
 
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
-- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v5`) agar cache diperbarui.
+- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v6`) agar cache diperbarui.
 - Font (Oswald, Roboto Condensed, dll.) dimuat dari Google Fonts saat pertama online, lalu di-cache untuk offline.
 - Cetak: tombol **Print / Preview** membuka dialog cetak browser. Pilih skala **100%**, margin **Tidak ada**,
   ukuran kertas sesuai pilihan (A5 / A4 / manual), lalu cetak atau *Save as PDF*.
