@@ -32,10 +32,15 @@
   const defaults = () => ({
     v: 1,
     tab: 'head',
+    keyTab: 'head',
     paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3 },
-    layout: { include: { head: true, ring: true, photo: true }, arrange: 'auto', manual: {} },
+    layout: { include: { head: true, ring: true, photo: true, doc: false }, arrange: 'auto', manual: {} },
     photos: [],
     photoStyle: { border: 'none' },
+    doc: { w: 10, h: 6, border: 'solid', copies: 1, logoOn: false,
+      toLabel: 'Kepada Yth.', toName: 'Budi Santoso',
+      toAddr: 'Jl. Merdeka No. 12, RT 03/RW 05\nKel. Sukamaju, Kec. Cibeunying\nBandung 40123', toPhone: '0812-3456-7890',
+      fromName: 'PT Contoh Sejahtera', fromAddr: 'Jl. Industri Raya No. 8, Jakarta 13210', fromPhone: '021-5550-1234' },
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '1.R1\n1.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
@@ -62,7 +67,13 @@
     try { s = merge(s, JSON.parse(localStorage.getItem(LS_KEY))); } catch (e) { /* abaikan */ }
     if (!Array.isArray(s.ring.items) || !s.ring.items.length) s.ring.items = defaults().ring.items;
     if (!(s.ring.active >= 0 && s.ring.active < s.ring.items.length)) s.ring.active = 0;
-    if (['head', 'ring', 'photo', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
+    if (['head', 'ring', 'photo', 'doc', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
+    if (s.keyTab !== 'ring') s.keyTab = 'head';
+    if (['solid', 'dashed', 'dotted'].indexOf(s.doc.border) < 0) s.doc.border = 'solid';
+    s.doc.w = Math.min(30, Math.max(2, +s.doc.w || 10)); s.doc.h = Math.min(30, Math.max(2, +s.doc.h || 6));
+    s.doc.copies = Math.min(100, Math.max(1, Math.round(+s.doc.copies || 1)));
+    ['toLabel', 'toName', 'toAddr', 'toPhone', 'fromName', 'fromAddr', 'fromPhone'].forEach(k => { s.doc[k] = String(s.doc[k] == null ? '' : s.doc[k]).slice(0, 400); });
+    s.doc.logoOn = !!s.doc.logoOn;
     if (['auto', 'order', 'manual'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
     const man = {};
     if (s.layout.manual && typeof s.layout.manual === 'object' && !Array.isArray(s.layout.manual)) {
@@ -89,6 +100,7 @@
 
   let state = load();
   let logo = null; // { blob, url }
+  let docLogo = null; // logo label alamat { blob, url }
   let saveT = 0;
   const save = () => {
     clearTimeout(saveT);
@@ -205,8 +217,8 @@
     }
     return { w, h };
   }
-  const TAB_TITLE = { head: 'Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', layout: 'Print Layout' };
-  const TABS = ['head', 'ring', 'photo', 'layout'];
+  const TAB_TITLE = { head: 'Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', layout: 'Print Layout' };
+  const TABS = ['head', 'ring', 'photo', 'doc', 'layout'];
   const photoURLs = new Map(); // id → blob URL (blob-nya di IndexedDB)
   const photoById = id => state.photos.find(p => p.id === id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -224,6 +236,10 @@
         if (!((it.main || '').trim() || (it.foot || '').trim())) return;
         for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push({ it, key: 'r|' + idx + '|' + i });
       });
+    } else if (kind === 'doc') {
+      const d = state.doc;
+      if (!(d.toName.trim() || d.toAddr.trim() || d.toPhone.trim())) return out;
+      for (let i = 0; i < Math.max(1, Math.round(d.copies || 1)); i++) out.push({ it: d, key: 'd|0|' + i });
     } else {
       state.photos.forEach(p => {
         if (!photoURLs.has(p.id)) return;
@@ -238,13 +254,13 @@
   const capText = p => (p.capOn ? String(p.cap || '').trim() : '');
   const tsText = p => (p.tsOn ? String(p.ts || '').trim() : '');
   const footH = p => r4((capText(p) ? FOOT_LH : 0) + (tsText(p) ? FOOT_LH : 0));
-  const dimOf = (kind, it) => (kind === 'head' ? state.head : kind === 'ring' ? state.ring : { w: it.w, h: r4(it.h + footH(it)) });
+  const dimOf = (kind, it) => (kind === 'head' ? state.head : kind === 'ring' ? state.ring : kind === 'doc' ? { w: state.doc.w, h: state.doc.h } : { w: it.w, h: r4(it.h + footH(it)) });
 
   // Urutan kelompok: Auto Arrange menaruh yang terbesar dulu agar sisa ruang terisi label kecil.
-  const arrangeFor = tab => ((tab === 'head' || tab === 'ring') ? 'order' : (tab === 'photo' && state.layout.arrange === 'manual') ? 'auto' : state.layout.arrange);
+  const arrangeFor = tab => ((tab === 'head' || tab === 'ring' || tab === 'doc') ? 'order' : (tab === 'photo' && state.layout.arrange === 'manual') ? 'auto' : state.layout.arrange);
   function kindsFor(tab, arrange) {
     if (tab !== 'layout') return [tab];
-    return (arrange === 'order' ? ['head', 'ring', 'photo'] : ['photo', 'ring', 'head']).filter(k => state.layout.include[k]);
+    return (arrange === 'order' ? ['head', 'ring', 'photo', 'doc'] : ['doc', 'photo', 'ring', 'head']).filter(k => state.layout.include[k]);
   }
 
   // Rencana cetak: kelompok → elemen → posisi tiap elemen per halaman.
@@ -416,7 +432,56 @@
         (cap ? line(cap, p.w, true) : '') + (ts ? line(ts, p.w, false) : '') + '</div>';
     };
   }
-  const makerFor = kind => (kind === 'head' ? headFactory(headLines()) : kind === 'ring' ? ringFactory() : photoFactory());
+  // ---------- Mailing Address Label (Dokumen) ----------
+  // Ukuran huruf penerima dicari terbesar yang muat (diukur di DOM yang sama dengan hasil cetak), jadi teks panjang tidak terpotong.
+  const docCache = new Map();
+  const DOC_PAD = 0.3, DOC_BD = 0.05;
+  function docInner(d, R, logoUrl) {
+    const S = r4(R * 0.5), pre = (t, p) => (t.trim() ? p + t.trim() : '');
+    const lbl = d.toLabel.trim(), nm = d.toName.trim(), ad = d.toAddr.trim(), ph = pre(d.toPhone, 'Telp. ');
+    const to = `<div class="dl-to">` +
+      (lbl ? `<div class="dl-lbl" style="font-size:${r4(R * 0.62)}cm">${esc(lbl)}</div>` : '') +
+      (nm ? `<div class="dl-nm" style="font-size:${r4(R)}cm">${esc(nm)}</div>` : '') +
+      (ad ? `<div class="dl-ad" style="font-size:${r4(R * 0.82)}cm">${esc(ad)}</div>` : '') +
+      (ph ? `<div class="dl-ad" style="font-size:${r4(R * 0.82)}cm">${esc(ph)}</div>` : '') + '</div>';
+    const fn = d.fromName.trim(), fa = d.fromAddr.trim(), fp = pre(d.fromPhone, 'Telp. ');
+    const hasFrom = fn || fa || fp || logoUrl;
+    const from = hasFrom ? `<div class="dl-from">` + (logoUrl ? `<img class="dl-lg" src="${logoUrl}" alt="">` : '') +
+      `<div class="dl-ft">` + (fn ? `<div class="dl-fn" style="font-size:${S}cm">${esc(fn)}</div>` : '') +
+      (fa ? `<div class="dl-fa" style="font-size:${S}cm">${esc(fa)}</div>` : '') +
+      (fp ? `<div class="dl-fa" style="font-size:${S}cm">${esc(fp)}</div>` : '') + '</div></div>' : '';
+    return to + from;
+  }
+  const docBox = d => `width:${d.w}cm;border:${DOC_BD}cm ${d.border} #000;`;
+  function docFit(d, logoUrl) {
+    const key = JSON.stringify([d.w, d.h, d.border, d.toLabel, d.toName, d.toAddr, d.toPhone, d.fromName, d.fromAddr, d.fromPhone, !!logoUrl]);
+    if (docCache.has(key)) return docCache.get(key);
+    const m = document.createElement('div');
+    m.className = 'dl dl-m';
+    m.style.cssText = docBox(d);
+    document.body.appendChild(m);
+    const limit = d.h * PX_CM - 0.5;
+    let R = Math.min(1.0, d.h * 0.2), fits = false;
+    for (let i = 0; i < 60; i++) {
+      m.innerHTML = docInner(d, R, logoUrl);
+      if (m.offsetHeight <= limit) { fits = true; break; }
+      R = r4(R * 0.94);
+      if (R < 0.08) break;
+    }
+    m.remove();
+    const out = { R, fits };
+    if (docCache.size > 40) docCache.clear();
+    docCache.set(key, out);
+    return out;
+  }
+  function docFactory() {
+    return (d, pos) => {
+      const url = d.logoOn && docLogo ? docLogo.url : '';
+      const f = docFit(d, url);
+      return `<div class="dl" style="${docBox(d)}height:${d.h}cm;${pos || ''}">${docInner(d, f.R, url)}</div>`;
+    };
+  }
+  const makerFor = kind => (kind === 'head' ? headFactory(headLines()) : kind === 'ring' ? ringFactory() : kind === 'doc' ? docFactory() : photoFactory());
 
   const rotStyle = effW => `position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(${effW}cm,0) rotate(90deg);`;
 
@@ -463,6 +528,17 @@
     el.innerHTML = scaled(ringFactory()(it), c.w, c.h, s);
   }
 
+  function previewDoc() {
+    const el = $('#docPreview'), d = state.doc;
+    $('#docDim').textContent = `${fmt(d.w)} × ${fmt(d.h)} cm`;
+    if (!entriesOf('doc').length) { el.innerHTML = '<div class="empty">Isi data penerima di bawah</div>'; return; }
+    const cw = (el.clientWidth || window.innerWidth - 60) - 24;
+    const s = Math.min(cw / (d.w * PX_CM), 300 / (d.h * PX_CM), 1.6);
+    el.innerHTML = scaled(docFactory()(d, ''), d.w, d.h, s);
+    const f = docFit(d, d.logoOn && docLogo ? docLogo.url : '');
+    $('#docWarn').hidden = f.fits;
+  }
+
   function paperLabel() {
     const s = paperSize(), p = state.paper;
     return `${p.size === 'custom' ? 'Manual' : p.size} · ${fmt(s.w)}×${fmt(s.h)} cm · margin ${fmt(p.margin)} cm`;
@@ -482,6 +558,7 @@
       $('#cntHead').textContent = `${itemsOf('head').length} label`;
       $('#cntRing').textContent = `${itemsOf('ring').length} label`;
       $('#cntPhoto').textContent = `${itemsOf('photo').length} gambar`;
+      $('#cntDoc').textContent = `${itemsOf('doc').length} label`;
     }
     const pi = paperLabel();
     $$('.paper-info').forEach(el => { el.textContent = pi; });
@@ -493,7 +570,7 @@
       info.textContent = '';
       free.hidden = true;
       box.innerHTML = `<div class="empty-state">${ic(pl.res.error && pl.total ? 'alert' : 'layers')}<b>${pl.total ? 'Tidak bisa menyusun halaman' : 'Belum ada yang disusun'}</b>` +
-        `<span>${pl.total ? 'Ada elemen yang lebih besar dari area cetak. Kecilkan ukurannya atau ganti kertas/margin.' : 'Aktifkan Kepala Kunci, Key Ring, atau Gambar di atas.'}</span></div>`;
+        `<span>${pl.total ? 'Ada elemen yang lebih besar dari area cetak. Kecilkan ukurannya atau ganti kertas/margin.' : 'Aktifkan Kepala Kunci, Key Ring, Gambar, atau Dokumen di atas.'}</span></div>`;
       return;
     }
     info.textContent = `${pl.total} elemen · ${pl.res.pages.length} hal.`;
@@ -513,6 +590,7 @@
         pl = plan(state.tab);
         if (state.tab === 'head') previewHead();
         else if (state.tab === 'ring') previewRing();
+        else if (state.tab === 'doc') previewDoc();
         else if (state.tab === 'layout') renderLayoutPreview(pl);
         else flagOversize();
         updateSummary(pl);
@@ -522,17 +600,17 @@
 
   // ---------- generate & hasil ----------
   let jobName = APP_TITLE;
-  const JOB_NAME = { head: 'Label Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', layout: 'Print Layout' };
+  const JOB_NAME = { head: 'Label Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', layout: 'Print Layout' };
   function generate() {
     const pl = plan(state.tab);
-    if (!pl.total) { toast(state.tab === 'photo' ? 'Tambahkan gambar dulu' : state.tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Isi teks label dulu'); return; }
+    if (!pl.total) { toast(state.tab === 'photo' ? 'Tambahkan gambar dulu' : state.tab === 'doc' ? 'Isi data penerima dulu' : state.tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Isi teks label dulu'); return; }
     if (pl.total > 5000) { toast('Maksimal 5000 elemen sekali generate'); return; }
     if (pl.res.error) { toast(pl.res.error === 'area' ? 'Margin terlalu besar untuk kertas ini.' : 'Ada elemen lebih besar dari area cetak. Kecilkan ukuran atau ganti kertas.'); return; }
     const res = pl.res, pages = res.pages.length;
     $('#printArea').innerHTML = sheetsHTML(pl);
     $('#pageStyle').textContent = `@page{size:${res.pw}cm ${res.ph}cm;margin:0}`;
     const pn = state.paper.size === 'custom' ? 'Manual' : state.paper.size;
-    const NAME = { head: 'kepala kunci', ring: 'key ring', photo: 'gambar' };
+    const NAME = { head: 'kepala kunci', ring: 'key ring', photo: 'gambar', doc: 'label alamat' };
     const parts = pl.groups.length === 1 && pl.groups[0].kind !== 'photo' && state.tab !== 'layout'
       ? `${pl.total} label`
       : pl.groups.map(g => `${g.items.length} ${NAME[g.kind]}`).join(' + ');
@@ -593,7 +671,7 @@
       const v = getPath(state, s.dataset.seg);
       $$('button', s).forEach(b => b.classList.toggle('on', b.dataset.v === v));
     });
-    syncOut(); syncVis(); updateLogoUI();
+    syncOut(); syncVis(); updateLogoUI(); updateDocLogoUI();
   }
   function syncOut() {
     $$('[data-out]').forEach(o => { o.textContent = getPath(state, o.dataset.out) + (o.dataset.unit || ''); });
@@ -725,16 +803,21 @@
   // ---------- navigasi (bottom nav) ----------
   function applyTab() {
     $$('.nav-item[data-tab]').forEach(t => {
-      const on = t.dataset.tab === state.tab;
+      const on = t.dataset.tab === state.tab || (t.dataset.tab === 'key' && (state.tab === 'head' || state.tab === 'ring'));
       t.classList.toggle('active', on);
       t.setAttribute('aria-current', on ? 'page' : 'false');
     });
     TABS.forEach(k => { $('#panel-' + k).hidden = state.tab !== k; });
     $('#pageTitle').textContent = TAB_TITLE[state.tab];
+    const isKey = state.tab === 'head' || state.tab === 'ring';
+    $('#keySeg').hidden = !isKey;
+    $$('#keySeg button').forEach(b => b.classList.toggle('on', b.dataset.goto === state.tab));
     document.body.dataset.tab = state.tab;
   }
   function setTab(t) {
+    if (t === 'key') t = state.keyTab;
     if (TABS.indexOf(t) < 0) return;
+    if (t === 'head' || t === 'ring') state.keyTab = t;
     state.tab = t; applyTab(); schedule(); save(); window.scrollTo(0, 0);
   }
 
@@ -826,6 +909,36 @@
       if (!blob) throw new Error('blob');
       setLogo(blob);
       try { await idb.set('logo', blob); } catch (e) { toast('Logo dipakai, tetapi tidak bisa disimpan permanen'); }
+    } catch (e) { toast('Gambar tidak bisa dibaca'); }
+  }
+
+  function updateDocLogoUI() {
+    const th = $('#docLogoThumb'); if (!th) return;
+    th.innerHTML = docLogo ? `<img src="${docLogo.url}" alt="Logo">` : `${ic('image')}<span>Belum ada logo</span>`;
+    th.classList.toggle('has', !!docLogo);
+    $('#btnDocLogoText').textContent = docLogo ? 'Ganti logo' : 'Unggah logo';
+    $('#btnDocLogoDel').hidden = !docLogo;
+  }
+  function setDocLogo(blob) {
+    if (docLogo) URL.revokeObjectURL(docLogo.url);
+    docLogo = blob ? { blob, url: URL.createObjectURL(blob) } : null;
+    updateDocLogoUI(); docCache.clear(); schedule();
+  }
+  async function onDocLogoFile(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Format harus PNG, JPG, atau WebP'); return; }
+    try {
+      const bmp = await createImageBitmap(file);
+      const sc = Math.min(1, 600 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(bmp.width * sc)); cv.height = Math.max(1, Math.round(bmp.height * sc));
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      const blob = await new Promise(r => cv.toBlob(r, file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92));
+      if (!blob) throw new Error('blob');
+      state.doc.logoOn = true;
+      $$('[data-bind="doc.logoOn"]').forEach(writeEl);
+      setDocLogo(blob); save();
+      try { await idb.set('doclogo', blob); } catch (e) { toast('Logo dipakai, tetapi tidak bisa disimpan permanen'); }
     } catch (e) { toast('Gambar tidak bisa dibaca'); }
   }
 
@@ -1187,6 +1300,7 @@
   function edName(E) {
     const it = ED.pl.groups[E.gi].items[E.k];
     if (E.kind === 'head') return 'Kepala Kunci · ' + it;
+    if (E.kind === 'doc') return 'Dokumen · Label alamat';
     if (E.kind === 'ring') return 'Key Ring · ' + ((it.main || it.foot || '').trim());
     return 'Gambar · ' + it.name;
   }
@@ -1428,8 +1542,8 @@
       idb.del('photo:' + p.id).catch(() => { });
     });
     photoURLs.clear();
-    setLogo(null);
-    try { await idb.del('logo'); } catch (e) { /* abaikan */ }
+    setLogo(null); setDocLogo(null);
+    try { await idb.del('logo'); await idb.del('doclogo'); } catch (e) { /* abaikan */ }
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* abaikan */ }
     syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
     toast('Pengaturan dikembalikan ke default');
@@ -1458,6 +1572,11 @@
     $('#btnPrint').addEventListener('click', doPrint);
     $('#btnBack').addEventListener('click', () => closeResult(false));
     $('#btnReset').addEventListener('click', resetAll);
+    $('#btnDocLogo').addEventListener('click', () => $('#docLogoFile').click());
+    $('#docLogoFile').addEventListener('change', e => { onDocLogoFile(e.target.files[0]); e.target.value = ''; });
+    $('#btnDocLogoDel').addEventListener('click', async () => {
+      setDocLogo(null); try { await idb.del('doclogo'); } catch (e) { /* abaikan */ }
+    });
     $('#btnLogo').addEventListener('click', () => $('#logoFile').click());
     $('#logoFile').addEventListener('change', e => { onLogoFile(e.target.files[0]); e.target.value = ''; });
     $('#btnLogoDel').addEventListener('click', async () => {
@@ -1480,6 +1599,7 @@
 
     // logo tersimpan
     const pLogo = idb.get('logo').then(b => { if (b) setLogo(b); }).catch(() => { });
+    const pDocLogo = idb.get('doclogo').then(b => { if (b) setDocLogo(b); }).catch(() => { });
     const pPhotos = loadPhotos().catch(() => { });
 
     // muat font agar pengukuran teks akurat, lalu render ulang
@@ -1490,14 +1610,14 @@
         const f = FONTS[k].fam; if (!f) return;
         loads.push(document.fonts.load(`700 16px "${f}"`), document.fonts.load(`400 16px "${f}"`));
       });
-      pWeb = Promise.allSettled(loads).then(schedule);
-      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', schedule);
+      pWeb = Promise.allSettled(loads).then(() => { docCache.clear(); schedule(); });
+      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { docCache.clear(); schedule(); });
     }
     const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
     pWeb = wait(pWeb, 2500); // jangan menahan aplikasi bila font web lambat/offline
     pWeb.then(() => boot.set(55));
-    Promise.allSettled([pFonts, pLogo, pPhotos]).then(() => boot.set(85));
-    Promise.allSettled([pWeb, pFonts, pLogo, pPhotos]).then(() => { schedule(); boot.ready(); });
+    Promise.allSettled([pFonts, pLogo, pDocLogo, pPhotos]).then(() => boot.set(85));
+    Promise.allSettled([pWeb, pFonts, pLogo, pDocLogo, pPhotos]).then(() => { docCache.clear(); schedule(); boot.ready(); });
 
     // PWA
     let deferred = null;

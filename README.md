@@ -11,9 +11,10 @@ Tanpa backend, tanpa login. Semua data tersimpan di perangkat (localStorage + In
 3. Buka `https://<username>.github.io/<repo>/` di Chrome HP, lalu pilih **Pasang / Add to Home screen**.
 
 ## Menu (bottom navigation)
-- **Kepala** — label kepala kunci. **Key Ring** — label key ring dengan logo. Generate di sini mencetak tab itu saja.
+- **Kunci** — berisi dua pilihan (tab): **Kepala Kunci** dan **Key Ring** (dengan logo). Generate di sini mencetak tab yang sedang dibuka.
+- **Dokumen** — *Mailing Address Label*: data penerima (Kepada Yth., nama, alamat, telepon opsional) dan pengirim (nama/perusahaan, alamat, telepon, logo opsional yang bisa dinyalakan/dimatikan), border Solid/Dashed/Dotted yang mengelilingi seluruh label, ukuran label (default 10 × 6 cm), jumlah salinan, dan preview langsung. Penerima ditampilkan besar, pengirim lebih kecil; teks panjang otomatis dikecilkan agar tidak terpotong.
 - **Gambar** — pilih banyak gambar dari galeri; tiap gambar punya lebar/tinggi (cm), mode *Isi & crop* (zoom + geser untuk crop dan posisi) atau *Muat utuh*, jumlah salinan, **Keterangan** dan **Timestamp** opsional di bawah gambar (timestamp default dari waktu pengambilan/EXIF, bisa diedit), border gambar (Tanpa/Solid/Putus/Titik) untuk semua gambar, urutan (naik/turun), dan hapus. Tombol **Isi sisa ruang** mengubah ukuran gambar menjadi ruang kosong terbesar di kertas.
-- **Layout** — gabungkan Kepala Kunci, Key Ring, dan Gambar dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan; **Manual** membuka editor posisi: ketuk elemen lalu seret (magnet ke tepi), atau isi X/Y (cm), tombol geser halus, pindah halaman, zoom, putar 90° (tombol 90°), dan urungkan. Posisi tersimpan; elemen baru otomatis masuk ke ruang kosong. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
+- **Layout** — **Isi cetakan** (switch ON/OFF + jumlah item): Kepala Kunci, Key Ring, Gambar, dan Dokumen digabung dalam satu layout dan satu PDF. Gabungkan Kepala Kunci, Key Ring, Gambar, dan Dokumen dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan; **Manual** membuka editor posisi: ketuk elemen lalu seret (magnet ke tepi), atau isi X/Y (cm), tombol geser halus, pindah halaman, zoom, putar 90° (tombol 90°), dan urungkan. Posisi tersimpan; elemen baru otomatis masuk ke ruang kosong. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
 - Tombol **Generate** (tengah) membuka hasil lalu **Print / Preview** → pilih *Save as PDF* di dialog cetak (skala 100%).
 
 Gambar diperkecil (maks. 2600 px) dan disimpan di IndexedDB perangkat; semua proses lokal, tanpa backend.
@@ -27,7 +28,7 @@ Periksa lisensi font sebelum dipakai.
 
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
-- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v9`) agar cache diperbarui.
+- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v10`) agar cache diperbarui.
 - Font (Oswald, Roboto Condensed, dll.) dimuat dari Google Fonts saat pertama online, lalu di-cache untuk offline.
 - Cetak: tombol **Print / Preview** membuka dialog cetak browser. Pilih skala **100%**, margin **Tidak ada**,
   ukuran kertas sesuai pilihan (A5 / A4 / manual), lalu cetak atau *Save as PDF*.

@@ -469,3 +469,24 @@ body.app-in .panel>.card:nth-child(3){animation:appIn .6s var(--ease) .17s both}
 .ph-ex .chk input{width:20px;height:20px;accent-color:var(--brand)}
 .ph-ex input[type=text]{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;min-width:0;width:100%}
 .ph-ex input[hidden]{display:none}
+
+/* ---- navigasi kunci & dokumen ---- */
+.keyseg{margin-bottom:14px;background:#e9edf5;padding:4px;border-radius:14px;display:flex;gap:4px}
+.keyseg[hidden]{display:none}
+.keyseg button{white-space:nowrap}
+.warn-note{display:flex;gap:8px;align-items:flex-start;color:#b45309;background:#fffbeb;border-radius:10px;padding:8px 10px;margin-top:10px}
+.warn-note[hidden]{display:none}
+.warn-note .ic{width:18px;height:18px;flex:none}
+textarea[data-bind]{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;min-height:60px}
+/* label alamat */
+.dl{box-sizing:border-box;display:flex;flex-direction:column;padding:0.3cm;background:#fff;color:#000;overflow:hidden;flex:none;font-family:"Open Sans",system-ui,sans-serif;line-height:1.2;overflow-wrap:anywhere;position:relative}
+.dl-m{position:fixed;left:-9999px;top:0;visibility:hidden;height:auto;overflow:visible}
+.dl-to{flex:1;min-height:0}
+.dl-lbl{font-weight:600;margin-bottom:0.08cm}
+.dl-nm{font-weight:700;margin-bottom:0.08cm}
+.dl-ad{white-space:pre-line}
+.dl-from{display:flex;align-items:center;gap:0.2cm;margin-top:0.15cm;padding-top:0.15cm;border-top:0.02cm solid #000}
+.dl-lg{max-width:1.8cm;max-height:1.1cm;object-fit:contain;flex:none}
+.dl-ft{min-width:0;flex:1}
+.dl-fn{font-weight:700}
+.dl-fa{white-space:pre-line}

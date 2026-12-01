@@ -111,6 +111,10 @@
   </header>
 
   <main>
+    <div class="seg keyseg" id="keySeg" role="tablist" aria-label="Jenis label kunci">
+      <button type="button" data-goto="head"><svg class="ic"><use href="#i-key"/></svg>Kepala Kunci</button>
+      <button type="button" data-goto="ring"><svg class="ic"><use href="#i-tag"/></svg>Key Ring</button>
+    </div>
     <!-- ================= KEPALA KUNCI ================= -->
     <section id="panel-head" class="panel">
       <div class="card">
@@ -252,6 +256,58 @@
       </div>
     </section>
 
+    <!-- ================= DOKUMEN ================= -->
+    <section id="panel-doc" class="panel" hidden>
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-eye"/></svg></span>Mailing Address Label</span><span class="chip" id="docDim"></span></div>
+        <div class="preview" id="docPreview"></div>
+        <div class="hint warn-note" id="docWarn" hidden><svg class="ic"><use href="#i-alert"/></svg>Teks terlalu banyak untuk ukuran label ini. Perbesar label atau persingkat teks.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span>Data penerima</span></div>
+        <label class="field"><span>Kepada Yth.</span><input type="text" maxlength="40" data-bind="doc.toLabel"></label>
+        <label class="field"><span>Nama penerima</span><input type="text" maxlength="80" data-bind="doc.toName"></label>
+        <label class="field"><span>Alamat lengkap</span><textarea rows="3" maxlength="300" data-bind="doc.toAddr"></textarea></label>
+        <label class="field last"><span>Nomor telepon (opsional)</span><input type="text" inputmode="tel" maxlength="40" data-bind="doc.toPhone"></label>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Data pengirim</span></div>
+        <label class="field"><span>Nama pengirim / perusahaan</span><input type="text" maxlength="80" data-bind="doc.fromName"></label>
+        <label class="field"><span>Alamat pengirim</span><textarea rows="2" maxlength="300" data-bind="doc.fromAddr"></textarea></label>
+        <label class="field"><span>Nomor telepon</span><input type="text" inputmode="tel" maxlength="40" data-bind="doc.fromPhone"></label>
+        <label class="check"><span>Tampilkan logo</span><input type="checkbox" data-bind="doc.logoOn"></label>
+        <div class="logo-row" data-show="doc.logoOn=true">
+          <div class="logo-thumb" id="docLogoThumb"></div>
+          <div class="logo-actions">
+            <button class="btn" id="btnDocLogo" type="button"><svg class="ic"><use href="#i-upload"/></svg><span id="btnDocLogoText">Unggah logo</span></button>
+            <button class="btn btn-danger-ghost" id="btnDocLogoDel" type="button" hidden><svg class="ic"><use href="#i-trash"/></svg>Hapus</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-ruler"/></svg></span>Desain &amp; ukuran</span></div>
+        <div class="field"><span>Border (mengelilingi seluruh label)</span>
+          <div class="seg" data-seg="doc.border">
+            <button type="button" data-v="solid">Solid</button>
+            <button type="button" data-v="dashed">Dashed</button>
+            <button type="button" data-v="dotted">Dotted</button>
+          </div>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Lebar (cm)</span><input type="text" inputmode="decimal" data-bind="doc.w" data-type="num" data-min="2" data-max="30"></label>
+          <label class="field"><span>Tinggi (cm)</span><input type="text" inputmode="decimal" data-bind="doc.h" data-type="num" data-min="2" data-max="30"></label>
+        </div>
+        <label class="field last"><span>Jumlah salinan</span><input type="text" inputmode="numeric" data-bind="doc.copies" data-type="num" data-min="1" data-max="100"></label>
+      </div>
+
+      <div class="card">
+        <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-file"/></svg><span class="paper-info"></span><span class="pl-go">Ubah<svg class="ic"><use href="#i-chevron"/></svg></span></button>
+      </div>
+    </section>
+
     <!-- ================= LAYOUT ================= -->
     <section id="panel-layout" class="panel" hidden>
       <div class="card">
@@ -259,6 +315,7 @@
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-key"/></svg></span><span class="inc-t"><b>Kepala Kunci</b><small id="cntHead">0 label</small></span><input type="checkbox" data-bind="layout.include.head"></label>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span><span class="inc-t"><b>Key Ring</b><small id="cntRing">0 label</small></span><input type="checkbox" data-bind="layout.include.ring"></label>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span><span class="inc-t"><b>Gambar</b><small id="cntPhoto">0 gambar</small></span><input type="checkbox" data-bind="layout.include.photo"></label>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span><span class="inc-t"><b>Dokumen</b><small id="cntDoc">0 label</small></span><input type="checkbox" data-bind="layout.include.doc"></label>
       </div>
 
       <div class="card">
@@ -269,7 +326,7 @@
           <button type="button" data-v="manual"><svg class="ic"><use href="#i-move"/></svg>Manual</button>
         </div>
         <div class="hint note" data-show="layout.arrange=auto">Elemen terbesar ditaruh dulu, lalu sisa ruang diisi label kecil agar kertas hemat. Ukuran fisik tiap elemen tetap, tidak bertumpuk, dan tidak keluar batas kertas.</div>
-        <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, lalu Gambar. Setiap kelompok mulai di baris baru.</div>
+        <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, Gambar, lalu Dokumen. Setiap kelompok mulai di baris baru.</div>
         <div class="hint note" data-show="layout.arrange=manual">Atur posisi sendiri: geser tiap elemen di halaman. Ukuran fisik tetap, tidak bertumpuk, dan tidak keluar batas kertas. Elemen baru otomatis ditempatkan di ruang kosong.</div>
         <div class="manual-actions" data-show="layout.arrange=manual">
           <button class="btn btn-primary" id="btnEditLayout" type="button"><svg class="ic"><use href="#i-move"/></svg>Atur posisi</button>
@@ -325,8 +382,8 @@
   <div class="bottomnav">
     <div class="navinfo" id="summary"></div>
     <nav class="navbar" aria-label="Menu utama">
-      <button class="nav-item active" data-tab="head" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kepala</span></button>
-      <button class="nav-item" data-tab="ring" type="button"><svg class="ic"><use href="#i-tag"/></svg><span>Key Ring</span></button>
+      <button class="nav-item active" data-tab="key" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kunci</span></button>
+      <button class="nav-item" data-tab="doc" type="button"><svg class="ic"><use href="#i-file"/></svg><span>Dokumen</span></button>
       <button class="nav-fab" id="btnGenerate" type="button" aria-label="Generate"><span class="fab-ic"><svg class="ic"><use href="#i-sparkles"/></svg></span><span>Generate</span></button>
       <button class="nav-item" data-tab="photo" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Gambar</span></button>
       <button class="nav-item" data-tab="layout" type="button"><svg class="ic"><use href="#i-layout"/></svg><span>Layout</span></button>
@@ -388,6 +445,7 @@
 </div>
 
 <div class="toast" id="toast" role="status"></div>
+<input type="file" id="docLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
 <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
 <input type="file" id="photoFile" accept="image/*" multiple hidden>
 <input type="file" id="fontFile" multiple accept=".ttf,.otf,.woff,.woff2,font/*,application/font-sfnt,application/x-font-ttf,application/x-font-otf,application/octet-stream" hidden>
