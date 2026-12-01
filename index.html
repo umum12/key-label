@@ -226,16 +226,27 @@
     <!-- ================= FOTO ================= -->
     <section id="panel-photo" class="panel" hidden>
       <div class="card">
-        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span>Foto</span><span class="chip" id="photoCount"></span></div>
-        <button class="btn btn-add big" id="btnAddPhotos" type="button"><svg class="ic"><use href="#i-plus"/></svg>Pilih foto dari galeri</button>
-        <div class="hint note">Bisa pilih banyak foto sekaligus. Foto diperkecil dan diproses di perangkat, tidak ada yang diunggah ke server.</div>
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span>Gambar</span><span class="chip" id="photoCount"></span></div>
+        <button class="btn btn-add big" id="btnAddPhotos" type="button"><svg class="ic"><use href="#i-plus"/></svg>Pilih gambar dari galeri</button>
+        <div class="hint note">Bisa pilih banyak gambar sekaligus. Gambar diperkecil dan diproses di perangkat, tidak ada yang diunggah ke server.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-square"/></svg></span>Border gambar</span></div>
+        <div class="seg seg-4" data-seg="photoStyle.border">
+          <button type="button" data-v="none">Tanpa</button>
+          <button type="button" data-v="solid">Solid</button>
+          <button type="button" data-v="dashed">Putus</button>
+          <button type="button" data-v="dotted">Titik</button>
+        </div>
+        <div class="hint note">Border hanya pada area gambar, mengikuti ukurannya. Keterangan dan timestamp tidak diberi border.</div>
       </div>
 
       <div id="photoList"></div>
 
       <div class="card">
         <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-ruler"/></svg></span>Jarak &amp; kertas</span></div>
-        <label class="field"><span>Jarak antar foto (cm)</span>
+        <label class="field"><span>Jarak antar gambar (cm)</span>
           <input type="text" inputmode="decimal" data-bind="paper.gap" data-type="num" data-min="0" data-max="5"></label>
         <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-file"/></svg><span class="paper-info"></span><span class="pl-go">Ubah<svg class="ic"><use href="#i-chevron"/></svg></span></button>
       </div>
@@ -247,7 +258,7 @@
         <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Isi cetakan</span><span class="hint">satu layout, satu PDF</span></div>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-key"/></svg></span><span class="inc-t"><b>Kepala Kunci</b><small id="cntHead">0 label</small></span><input type="checkbox" data-bind="layout.include.head"></label>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span><span class="inc-t"><b>Key Ring</b><small id="cntRing">0 label</small></span><input type="checkbox" data-bind="layout.include.ring"></label>
-        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span><span class="inc-t"><b>Foto</b><small id="cntPhoto">0 foto</small></span><input type="checkbox" data-bind="layout.include.photo"></label>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span><span class="inc-t"><b>Gambar</b><small id="cntPhoto">0 gambar</small></span><input type="checkbox" data-bind="layout.include.photo"></label>
       </div>
 
       <div class="card">
@@ -258,7 +269,7 @@
           <button type="button" data-v="manual"><svg class="ic"><use href="#i-move"/></svg>Manual</button>
         </div>
         <div class="hint note" data-show="layout.arrange=auto">Elemen terbesar ditaruh dulu, lalu sisa ruang diisi label kecil agar kertas hemat. Ukuran fisik tiap elemen tetap, tidak bertumpuk, dan tidak keluar batas kertas.</div>
-        <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, lalu Foto. Setiap kelompok mulai di baris baru.</div>
+        <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, lalu Gambar. Setiap kelompok mulai di baris baru.</div>
         <div class="hint note" data-show="layout.arrange=manual">Atur posisi sendiri: geser tiap elemen di halaman. Ukuran fisik tetap, tidak bertumpuk, dan tidak keluar batas kertas. Elemen baru otomatis ditempatkan di ruang kosong.</div>
         <div class="manual-actions" data-show="layout.arrange=manual">
           <button class="btn btn-primary" id="btnEditLayout" type="button"><svg class="ic"><use href="#i-move"/></svg>Atur posisi</button>
@@ -317,7 +328,7 @@
       <button class="nav-item active" data-tab="head" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kepala</span></button>
       <button class="nav-item" data-tab="ring" type="button"><svg class="ic"><use href="#i-tag"/></svg><span>Key Ring</span></button>
       <button class="nav-fab" id="btnGenerate" type="button" aria-label="Generate"><span class="fab-ic"><svg class="ic"><use href="#i-sparkles"/></svg></span><span>Generate</span></button>
-      <button class="nav-item" data-tab="photo" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Foto</span></button>
+      <button class="nav-item" data-tab="photo" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Gambar</span></button>
       <button class="nav-item" data-tab="layout" type="button"><svg class="ic"><use href="#i-layout"/></svg><span>Layout</span></button>
     </nav>
   </div>

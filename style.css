@@ -459,3 +459,13 @@ body.app-in .panel>.card:nth-child(3){animation:appIn .6s var(--ease) .17s both}
 .ed-step{flex:1;min-width:0}
 .ed-step button{min-height:38px}
 .ed-rot{min-height:34px;padding:0 10px;flex:none}
+
+/* ---- border & footer gambar ---- */
+.pfw{box-sizing:border-box;flex:none;position:relative;background:#fff;color:#000}
+.pf-bd{position:absolute;inset:0;box-sizing:border-box;display:block;pointer-events:none}
+.pf-ft{text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#000;font-family:"Open Sans",system-ui,sans-serif}
+.ph-ex{display:grid;grid-template-columns:1fr;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ph-ex .chk{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;min-height:40px}
+.ph-ex .chk input{width:20px;height:20px;accent-color:var(--brand)}
+.ph-ex input[type=text]{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;min-width:0;width:100%}
+.ph-ex input[hidden]{display:none}

@@ -1,6 +1,6 @@
 /* Service worker — Key Label Generator
    Naikkan VERSION setiap kali file aplikasi diperbarui di GitHub Pages. */
-const VERSION = 'klg-v7';
+const VERSION = 'klg-v8';
 const SHELL = ['./', 'index.html', 'style.css', 'boot.js', 'app.js', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
