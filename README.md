@@ -13,7 +13,7 @@ Tanpa backend, tanpa login. Semua data tersimpan di perangkat (localStorage + In
 ## Menu (bottom navigation)
 - **Kepala** — label kepala kunci. **Key Ring** — label key ring dengan logo. Generate di sini mencetak tab itu saja.
 - **Foto** — pilih banyak foto dari galeri; tiap foto punya lebar/tinggi (cm), mode *Isi & crop* (zoom + geser untuk crop dan posisi) atau *Muat utuh*, jumlah salinan, urutan (naik/turun), dan hapus. Tombol **Isi sisa ruang** mengubah ukuran foto menjadi ruang kosong terbesar di kertas.
-- **Layout** — gabungkan Kepala Kunci, Key Ring, dan Foto dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan; **Manual** membuka editor posisi: ketuk elemen lalu seret (magnet ke tepi), atau isi X/Y (cm), tombol geser halus, pindah halaman, zoom, dan urungkan. Posisi tersimpan; elemen baru otomatis masuk ke ruang kosong. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
+- **Layout** — gabungkan Kepala Kunci, Key Ring, dan Foto dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan; **Manual** membuka editor posisi: ketuk elemen lalu seret (magnet ke tepi), atau isi X/Y (cm), tombol geser halus, pindah halaman, zoom, putar 90° (tombol 90°), dan urungkan. Posisi tersimpan; elemen baru otomatis masuk ke ruang kosong. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
 - Tombol **Generate** (tengah) membuka hasil lalu **Print / Preview** → pilih *Save as PDF* di dialog cetak (skala 100%).
 
 Foto diperkecil (maks. 2600 px) dan disimpan di IndexedDB perangkat; semua proses lokal, tanpa backend.
@@ -27,7 +27,7 @@ Periksa lisensi font sebelum dipakai.
 
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
-- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v7`) agar cache diperbarui.
+- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v8`) agar cache diperbarui.
 - Font (Oswald, Roboto Condensed, dll.) dimuat dari Google Fonts saat pertama online, lalu di-cache untuk offline.
 - Cetak: tombol **Print / Preview** membuka dialog cetak browser. Pilih skala **100%**, margin **Tidak ada**,
   ukuran kertas sesuai pilihan (A5 / A4 / manual), lalu cetak atau *Save as PDF*.

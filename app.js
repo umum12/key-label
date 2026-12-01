@@ -67,7 +67,7 @@
     if (s.layout.manual && typeof s.layout.manual === 'object' && !Array.isArray(s.layout.manual)) {
       Object.keys(s.layout.manual).forEach(k => {
         const v = s.layout.manual[k];
-        if (Array.isArray(v) && v.length === 3 && v.every(n => isFinite(n))) man[k] = [Math.max(0, Math.round(v[0])), +v[1], +v[2]];
+        if (Array.isArray(v) && (v.length === 3 || v.length === 4) && v.every(n => isFinite(n))) { man[k] = [Math.max(0, Math.round(v[0])), +v[1], +v[2]]; if (+v[3] === 1) man[k].push(1); }
       });
     }
     s.layout.manual = man;
@@ -249,8 +249,9 @@
     }).filter(g => g.items.length);
     const els = [];
     groups.forEach((gr, gi) => gr.items.forEach((it, k) => {
-      const d = dimOf(gr.kind, it);
-      els.push({ gi, k, w: d.w, h: d.h, key: gr.keys[k] });
+      const d = dimOf(gr.kind, it), mv = arrange === 'manual' ? (state.layout.manual || {})[gr.keys[k]] : null;
+      const rot = !!(mv && mv[3] === 1);
+      els.push({ gi, k, w: rot ? d.h : d.w, h: rot ? d.w : d.h, key: gr.keys[k], rot });
     }));
     return { tab, arrange, groups, els, total: els.length, res: pack(els, arrange) };
   }
@@ -355,7 +356,7 @@
       const P = pageAt(Math.min(v[0], 400));
       if (P.rects.some(r => x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h)) return;
       P.rects.push({ x, y, w, h });
-      P.cells.push({ gi: e.gi, k: e.k, x: r4(x / U), y: r4(y / U) });
+      P.cells.push({ gi: e.gi, k: e.k, x: r4(x / U), y: r4(y / U), rot: e.rot });
       placed.add(idx);
     });
     const freshFree = () => [{ x: lo, y: lo, w: hx - lo + G, h: hy - lo + G }];
@@ -369,7 +370,7 @@
       if (!pos) { pg = pageAt(pages.length); pg.free = freshFree(); pos = bestPos(pg.free, w, h); }
       if (!pos) return { error: 'size', pw, ph };
       placeRect(pg.free, pos.x, pos.y, w, h);
-      pg.cells.push({ gi: e.gi, k: e.k, x: r4(pos.x / U), y: r4(pos.y / U) });
+      pg.cells.push({ gi: e.gi, k: e.k, x: r4(pos.x / U), y: r4(pos.y / U), rot: e.rot });
     }
     const out = pages.map(P => P.cells).filter(c => c.length);
     return { pw, ph, pages: out.length ? out : [[]], free: null };
@@ -394,13 +395,20 @@
   }
   const makerFor = kind => (kind === 'head' ? headFactory(headLines()) : kind === 'ring' ? ringFactory() : photoFactory());
 
+  const rotStyle = effW => `position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(${effW}cm,0) rotate(90deg);`;
+
   // HTML lembar kertas (dipakai preview Layout dan halaman hasil → keduanya identik)
   function sheetsHTML(pl) {
     const makers = pl.groups.map(g => makerFor(g.kind));
     const { res } = pl, n = res.pages.length;
     return res.pages.map((cells, p) => {
-      const inner = cells.map(c =>
-        makers[c.gi](pl.groups[c.gi].items[c.k], `position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;`)).join('');
+      const inner = cells.map(c => {
+        const g = pl.groups[c.gi], it = g.items[c.k];
+        if (!c.rot) return makers[c.gi](it, `position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;`);
+        const d = dimOf(g.kind, it);
+        return `<div style="position:absolute;left:${r4(c.x)}cm;top:${r4(c.y)}cm;width:${d.h}cm;height:${d.w}cm">` +
+          makers[c.gi](it, rotStyle(d.h)) + '</div>';
+      }).join('');
       return `<div class="page-tag">Halaman ${p + 1} dari ${n}</div>` +
         `<div class="sheet-wrap" data-w="${res.pw}" data-h="${res.ph}"><div class="sheet-scale">` +
         `<div class="sheet" style="--sw:${res.pw}cm;--sh:${res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
@@ -1102,7 +1110,7 @@
     ED.els = [];
     pl.res.pages.forEach((cells, pi) => cells.forEach(c => {
       const g = pl.groups[c.gi], it = g.items[c.k], d = dimOf(g.kind, it);
-      ED.els.push({ key: g.keys[c.k], gi: c.gi, k: c.k, kind: g.kind, w: d.w, h: d.h, x: c.x, y: c.y, page: pi });
+      ED.els.push({ key: g.keys[c.k], gi: c.gi, k: c.k, kind: g.kind, rot: !!c.rot, w: c.rot ? d.h : d.w, h: c.rot ? d.w : d.h, x: c.x, y: c.y, page: pi });
     }));
   }
   function edName(E) {
@@ -1120,7 +1128,7 @@
     for (let p = 0; p < n; p++) {
       const inner = ED.els.map((E, i) => E.page !== p ? '' :
         `<div class="ed-el${i === ED.sel ? ' sel' : ''}" data-i="${i}" style="position:absolute;left:${r4(E.x)}cm;top:${r4(E.y)}cm;width:${E.w}cm;height:${E.h}cm">` +
-        `${makers[E.gi](pl.groups[E.gi].items[E.k], '')}</div>`).join('');
+        `${makers[E.gi](pl.groups[E.gi].items[E.k], E.rot ? rotStyle(E.w) : '')}</div>`).join('');
       html += `<div class="page-tag">Halaman ${p + 1} dari ${n}</div>` +
         `<div class="sheet-wrap" data-w="${pl.res.pw}" data-h="${pl.res.ph}"><div class="sheet-scale">` +
         `<div class="sheet" style="--sw:${pl.res.pw}cm;--sh:${pl.res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
@@ -1181,7 +1189,7 @@
     const used = Array.from(new Set(ED.els.map(e => e.page))).sort((x, y) => x - y);
     const remap = new Map(used.map((p, i) => [p, i]));
     const shifted = used.some((p, i) => p !== i), map = {};
-    ED.els.forEach(e => { e.page = remap.get(e.page); map[e.key] = [e.page, r4(e.x), r4(e.y)]; });
+    ED.els.forEach(e => { e.page = remap.get(e.page); map[e.key] = e.rot ? [e.page, r4(e.x), r4(e.y), 1] : [e.page, r4(e.x), r4(e.y)]; });
     state.layout.manual = map; save(); schedule();
     if (shifted) renderEditor();
   }
@@ -1207,6 +1215,22 @@
     const r = settle(B, E, edOthers(ED.sel), E.x + dx, E.y + dy);
     if (r.x === E.x && r.y === E.y) { toast('Terhalang elemen lain atau tepi kertas'); return; }
     E.x = r.x; E.y = r.y; edPaint(ED.sel); edCommit(before);
+  }
+  function edRotate() {
+    const E = ED.els[ED.sel]; if (!E) return;
+    const B = edBounds(), others = edOthers(ED.sel), before = edSnap();
+    const nw = E.h, nh = E.w;
+    let pos = null;
+    if (rectOK(B, E.x, E.y, nw, nh, others)) pos = { x: E.x, y: E.y };
+    else {
+      const free = [{ x: B.lo, y: B.lo, w: B.hx - B.lo, h: B.hy - B.lo }];
+      others.forEach(o => placeRect(free, Q(o.x), Q(o.y), wU(o.w), wU(o.h)));
+      const f = bestPos(free, wU(nw), wU(nh));
+      if (f) pos = { x: f.x / 100, y: f.y / 100 };
+    }
+    if (!pos) { toast('Tidak muat diputar di halaman ini'); return; }
+    E.rot = !E.rot; E.w = nw; E.h = nh; E.x = pos.x; E.y = pos.y;
+    edCommit(before); renderEditor();
   }
   function edMovePage(dir) {
     const E = ED.els[ED.sel]; if (!E) return;
@@ -1311,6 +1335,7 @@
     $('#edPrev').addEventListener('click', () => edMovePage(-1));
     $('#edNext').addEventListener('click', () => edMovePage(1));
     $('#edUndo').addEventListener('click', edUndo);
+    $('#edRot').addEventListener('click', edRotate);
     $('#edZoomIn').addEventListener('click', () => edSetZoom(ED.zoom * 1.5));
     $('#edZoomOut').addEventListener('click', () => edSetZoom(ED.zoom / 1.5));
     $('#btnEditDone').addEventListener('click', () => closeEditor(false));

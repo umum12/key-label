@@ -458,3 +458,4 @@ body.app-in .panel>.card:nth-child(3){animation:appIn .6s var(--ease) .17s both}
 .ed-row2 .btn{flex:none;min-height:40px;padding:0 12px}
 .ed-step{flex:1;min-width:0}
 .ed-step button{min-height:38px}
+.ed-rot{min-height:34px;padding:0 10px;flex:none}
