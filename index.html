@@ -53,6 +53,12 @@
     <symbol id="i-layout" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></symbol>
     <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></symbol>
   </defs>
 </svg>
 
@@ -248,9 +254,15 @@
         <div class="seg" data-seg="layout.arrange">
           <button type="button" data-v="auto"><svg class="ic"><use href="#i-sparkles"/></svg>Auto Arrange</button>
           <button type="button" data-v="order"><svg class="ic"><use href="#i-list"/></svg>Berurutan</button>
+          <button type="button" data-v="manual"><svg class="ic"><use href="#i-move"/></svg>Manual</button>
         </div>
         <div class="hint note" data-show="layout.arrange=auto">Elemen terbesar ditaruh dulu, lalu sisa ruang diisi label kecil agar kertas hemat. Ukuran fisik tiap elemen tetap, tidak bertumpuk, dan tidak keluar batas kertas.</div>
         <div class="hint note" data-show="layout.arrange=order">Disusun sesuai urutan: Kepala Kunci, Key Ring, lalu Foto. Setiap kelompok mulai di baris baru.</div>
+        <div class="hint note" data-show="layout.arrange=manual">Atur posisi sendiri: geser tiap elemen di halaman. Ukuran fisik tetap, tidak bertumpuk, dan tidak keluar batas kertas. Elemen baru otomatis ditempatkan di ruang kosong.</div>
+        <div class="manual-actions" data-show="layout.arrange=manual">
+          <button class="btn btn-primary" id="btnEditLayout" type="button"><svg class="ic"><use href="#i-move"/></svg>Atur posisi</button>
+          <button class="btn" id="btnReseed" type="button"><svg class="ic"><use href="#i-sparkles"/></svg>Susun ulang (Auto)</button>
+        </div>
       </div>
 
       <div class="card">
@@ -311,6 +323,39 @@
 </div>
 
 <!-- ================= HASIL GENERATE ================= -->
+<div id="editView" hidden>
+  <div class="rv-top"><div class="rv-top-in">
+    <button class="icon-btn" id="btnEditDone" type="button" aria-label="Selesai"><svg class="ic"><use href="#i-check"/></svg></button>
+    <span class="rv-title">Atur posisi</span>
+    <span class="ed-spacer"></span>
+    <button class="icon-btn" id="edZoomOut" type="button" aria-label="Perkecil"><svg class="ic"><use href="#i-minus"/></svg></button>
+    <span class="ed-zoom" id="edZoom">100%</span>
+    <button class="icon-btn" id="edZoomIn" type="button" aria-label="Perbesar"><svg class="ic"><use href="#i-plus"/></svg></button>
+    <button class="icon-btn" id="edUndo" type="button" aria-label="Urungkan" disabled><svg class="ic"><use href="#i-undo"/></svg></button>
+  </div></div>
+  <div id="editCanvas"></div>
+  <div class="ed-panel">
+    <div class="ed-hint" id="edHint"><svg class="ic"><use href="#i-info"/></svg>Ketuk elemen untuk memilih, lalu seret untuk memindahkan.</div>
+    <div id="edSel" hidden>
+      <div class="ed-head"><b id="edName"></b><span class="chip" id="edSize"></span><span class="chip" id="edPage"></span></div>
+      <div class="ed-row">
+        <label class="ed-f">X (cm)<input id="edX" type="text" inputmode="decimal"></label>
+        <label class="ed-f">Y (cm)<input id="edY" type="text" inputmode="decimal"></label>
+        <div class="ed-pad">
+          <button id="edUp" type="button" aria-label="Naik"><svg class="ic" style="transform:rotate(0)"><use href="#i-up"/></svg></button>
+          <button id="edLeft" type="button" aria-label="Kiri"><svg class="ic"><use href="#i-left"/></svg></button>
+          <button id="edDown" type="button" aria-label="Turun"><svg class="ic"><use href="#i-down"/></svg></button>
+          <button id="edRight" type="button" aria-label="Kanan"><svg class="ic"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+      <div class="ed-row2">
+        <div class="seg ed-step" id="edStep"><button type="button" data-step="0.05">0,05</button><button type="button" data-step="0.1" class="on">0,1</button><button type="button" data-step="0.5">0,5</button></div>
+        <button class="btn" id="edPrev" type="button">Hal. ←</button>
+        <button class="btn" id="edNext" type="button">Hal. →</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="resultView" hidden>
   <div class="rv-top">
     <div class="rv-top-in">

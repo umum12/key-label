@@ -33,7 +33,7 @@
     v: 1,
     tab: 'head',
     paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3 },
-    layout: { include: { head: true, ring: true, photo: true }, arrange: 'auto' },
+    layout: { include: { head: true, ring: true, photo: true }, arrange: 'auto', manual: {} },
     photos: [],
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '1.R1\n1.R2' },
@@ -62,7 +62,15 @@
     if (!Array.isArray(s.ring.items) || !s.ring.items.length) s.ring.items = defaults().ring.items;
     if (!(s.ring.active >= 0 && s.ring.active < s.ring.items.length)) s.ring.active = 0;
     if (['head', 'ring', 'photo', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
-    if (['auto', 'order'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
+    if (['auto', 'order', 'manual'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
+    const man = {};
+    if (s.layout.manual && typeof s.layout.manual === 'object' && !Array.isArray(s.layout.manual)) {
+      Object.keys(s.layout.manual).forEach(k => {
+        const v = s.layout.manual[k];
+        if (Array.isArray(v) && v.length === 3 && v.every(n => isFinite(n))) man[k] = [Math.max(0, Math.round(v[0])), +v[1], +v[2]];
+      });
+    }
+    s.layout.manual = man;
     s.photos = (Array.isArray(s.photos) ? s.photos : []).filter(p => p && typeof p.id === 'string' &&
       isFinite(p.nw) && isFinite(p.nh) && p.nw > 0 && p.nh > 0 && isFinite(p.w) && isFinite(p.h) && p.w > 0 && p.h > 0)
       .map(p => ({ id: p.id, name: String(p.name || 'Foto'), nw: p.nw, nh: p.nh, w: p.w, h: p.h,
@@ -199,31 +207,35 @@
   const photoById = id => state.photos.find(p => p.id === id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  function itemsOf(kind) {
+  // Tiap elemen cetak punya kunci tetap (jenis|isi|urutan salinan) agar posisi manualnya bisa diingat.
+  function entriesOf(kind) {
     const out = [];
     if (kind === 'head') {
-      const copies = Math.max(1, Math.round(state.head.copies || 1));
-      headLines().forEach(t => { for (let i = 0; i < copies; i++) out.push(t); });
+      const copies = Math.max(1, Math.round(state.head.copies || 1)), seen = Object.create(null);
+      headLines().forEach(t => {
+        for (let i = 0; i < copies; i++) { seen[t] = (seen[t] || 0) + 1; out.push({ it: t, key: 'h|' + t + '|' + seen[t] }); }
+      });
     } else if (kind === 'ring') {
-      state.ring.items.forEach(it => {
+      state.ring.items.forEach((it, idx) => {
         if (!((it.main || '').trim() || (it.foot || '').trim())) return;
-        for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push(it);
+        for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push({ it, key: 'r|' + idx + '|' + i });
       });
     } else {
       state.photos.forEach(p => {
         if (!photoURLs.has(p.id)) return;
-        for (let i = 0; i < Math.max(1, Math.round(p.qty || 1)); i++) out.push(p);
+        for (let i = 0; i < Math.max(1, Math.round(p.qty || 1)); i++) out.push({ it: p, key: 'p|' + p.id + '|' + i });
       });
     }
     return out;
   }
+  const itemsOf = kind => entriesOf(kind).map(e => e.it);
   const dimOf = (kind, it) => (kind === 'head' ? state.head : kind === 'ring' ? state.ring : it);
 
   // Urutan kelompok: Auto Arrange menaruh yang terbesar dulu agar sisa ruang terisi label kecil.
-  const arrangeFor = tab => ((tab === 'head' || tab === 'ring') ? 'order' : state.layout.arrange);
+  const arrangeFor = tab => ((tab === 'head' || tab === 'ring') ? 'order' : (tab === 'photo' && state.layout.arrange === 'manual') ? 'auto' : state.layout.arrange);
   function kindsFor(tab, arrange) {
     if (tab !== 'layout') return [tab];
-    return (arrange === 'auto' ? ['photo', 'ring', 'head'] : ['head', 'ring', 'photo']).filter(k => state.layout.include[k]);
+    return (arrange === 'order' ? ['head', 'ring', 'photo'] : ['photo', 'ring', 'head']).filter(k => state.layout.include[k]);
   }
 
   // Rencana cetak: kelompok → elemen → posisi tiap elemen per halaman.
@@ -231,14 +243,14 @@
     o = o || {};
     const arrange = o.arrange || arrangeFor(tab);
     const groups = kindsFor(tab, arrange).map(kind => {
-      let items = itemsOf(kind);
-      if (o.exclude && kind === 'photo') items = items.filter(p => p.id !== o.exclude);
-      return { kind, items };
+      let ents = entriesOf(kind);
+      if (o.exclude && kind === 'photo') ents = ents.filter(e => e.it.id !== o.exclude);
+      return { kind, items: ents.map(e => e.it), keys: ents.map(e => e.key) };
     }).filter(g => g.items.length);
     const els = [];
     groups.forEach((gr, gi) => gr.items.forEach((it, k) => {
       const d = dimOf(gr.kind, it);
-      els.push({ gi, k, w: d.w, h: d.h });
+      els.push({ gi, k, w: d.w, h: d.h, key: gr.keys[k] });
     }));
     return { tab, arrange, groups, els, total: els.length, res: pack(els, arrange) };
   }
@@ -253,6 +265,7 @@
     for (const e of els) {
       if (Math.ceil(e.w * U - 1e-6) > maxW || Math.ceil(e.h * U - 1e-6) > maxH) return { error: 'size', pw, ph };
     }
+    if (arrange === 'manual') return packManual(els, pw, ph, m, g, aw, ah);
     return arrange === 'auto' ? packAuto(els, pw, ph, m, g, aw, ah) : packOrder(els, pw, ph, m, g, aw, ah);
   }
 
@@ -324,6 +337,42 @@
       if (fw > 0 && fh > 0 && (!best || fw * fh > best.w * best.h)) best = { w: fw, h: fh, page: i + 1 };
     }));
     return { pw, ph, pages: pages.map(p => p.cells), free: best };
+  }
+
+  // Manual: elemen yang posisinya tersimpan dipakai apa adanya (selama valid: di dalam kertas dan tidak
+  // bertumpuk); elemen lain (baru/tidak valid) otomatis ditaruh di ruang kosong yang tersisa.
+  function packManual(els, pw, ph, m, g, aw, ah) {
+    const U = 100, G = Math.round(g * U);
+    const lo = Math.ceil(m * U - 1e-6), hx = Math.floor((pw - m) * U + 1e-6), hy = Math.floor((ph - m) * U + 1e-6);
+    const man = state.layout.manual || {}, pages = [];
+    const pageAt = i => { while (pages.length <= i) pages.push({ rects: [], cells: [], free: null }); return pages[i]; };
+    const placed = new Set();
+    els.forEach((e, idx) => {
+      const v = man[e.key]; if (!v) return;
+      const x = Math.round(v[1] * U), y = Math.round(v[2] * U);
+      const w = Math.ceil(e.w * U - 1e-6), h = Math.ceil(e.h * U - 1e-6);
+      if (x < lo || y < lo || x + w > hx || y + h > hy) return;
+      const P = pageAt(Math.min(v[0], 400));
+      if (P.rects.some(r => x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h)) return;
+      P.rects.push({ x, y, w, h });
+      P.cells.push({ gi: e.gi, k: e.k, x: r4(x / U), y: r4(y / U) });
+      placed.add(idx);
+    });
+    const freshFree = () => [{ x: lo, y: lo, w: hx - lo + G, h: hy - lo + G }];
+    pages.forEach(P => { P.free = freshFree(); P.rects.forEach(r => placeRect(P.free, r.x, r.y, r.w + G, r.h + G)); });
+    for (let idx = 0; idx < els.length; idx++) {
+      if (placed.has(idx)) continue;
+      const e = els[idx];
+      const w = Math.ceil(e.w * U - 1e-6) + G, h = Math.ceil(e.h * U - 1e-6) + G;
+      let pos = null, pg = null;
+      for (const P of pages) { pos = bestPos(P.free, w, h); if (pos) { pg = P; break; } }
+      if (!pos) { pg = pageAt(pages.length); pg.free = freshFree(); pos = bestPos(pg.free, w, h); }
+      if (!pos) return { error: 'size', pw, ph };
+      placeRect(pg.free, pos.x, pos.y, w, h);
+      pg.cells.push({ gi: e.gi, k: e.k, x: r4(pos.x / U), y: r4(pos.y / U) });
+    }
+    const out = pages.map(P => P.cells).filter(c => c.length);
+    return { pw, ph, pages: out.length ? out : [[]], free: null };
   }
 
   // geometri foto di dalam bingkai (cm): "isi" = menutupi bingkai (di-crop), "muat" = utuh
@@ -533,6 +582,7 @@
       state.paper.h = PAPERS[state.paper.size][1];
       $$('[data-bind="paper.w"],[data-bind="paper.h"]').forEach(writeEl);
     }
+    if (path === 'layout.arrange' && state.layout.arrange === 'manual' && !Object.keys(state.layout.manual).length) seedManual();
     // input lain yang terikat ke data yang sama ikut diperbarui
     $$('[data-bind="' + path + '"]').forEach(el => { if (el !== document.activeElement) writeEl(el); });
     syncOut(); syncVis(); schedule(); save();
@@ -989,6 +1039,289 @@
     $('#photoFile').addEventListener('change', e => { addPhotos(e.target.files); e.target.value = ''; });
   }
 
+  // ---------- editor manual: geser elemen di halaman ----------
+  const ED = { pl: null, els: [], sel: -1, zoom: 1, scale: 1, undo: [], drag: null, step: 0.1, pending: null };
+  const Q = v => Math.round(v * 100);                 // cm → satuan 0,01 cm (bilangan bulat)
+  const wU = v => Math.ceil(v * 100 - 1e-6);          // ukuran dibulatkan ke atas → tidak pernah menumpuk
+  const r2 = v => Math.round(v * 100) / 100;
+  const edBounds = () => {
+    const s = paperSize(), m = state.paper.margin;
+    return { lo: Math.ceil(m * 100 - 1e-6), hx: Math.floor((s.w - m) * 100 + 1e-6), hy: Math.floor((s.h - m) * 100 + 1e-6), pw: s.w, ph: s.h };
+  };
+  function rectOK(B, x, y, w, h, others) {
+    const xi = Q(x), yi = Q(y), wi = wU(w), hi = wU(h);
+    if (xi < B.lo || yi < B.lo || xi + wi > B.hx || yi + hi > B.hy) return false;
+    for (const o of others) {
+      if (xi < Q(o.x) + wU(o.w) && Q(o.x) < xi + wi && yi < Q(o.y) + wU(o.h) && Q(o.y) < yi + hi) return false;
+    }
+    return true;
+  }
+  const edOthers = (i) => ED.els.filter((e, j) => j !== i && e.page === ED.els[i].page);
+
+  // Gerak sejauh mungkin ke arah target tanpa menabrak/keluar kertas (menyelip di sepanjang penghalang).
+  function settle(B, E, others, tx, ty) {
+    const ok = (x, y) => rectOK(B, x, y, E.w, E.h, others);
+    tx = r2(tx); ty = r2(ty);
+    if (ok(tx, ty)) return { x: tx, y: ty };
+    const far = (fx, fy, gx, gy) => {
+      if (ok(gx, gy)) return { x: gx, y: gy };
+      let lo = 0, hi = 1;
+      for (let n = 0; n < 16; n++) {
+        const mid = (lo + hi) / 2;
+        if (ok(r2(fx + (gx - fx) * mid), r2(fy + (gy - fy) * mid))) lo = mid; else hi = mid;
+      }
+      return { x: r2(fx + (gx - fx) * lo), y: r2(fy + (gy - fy) * lo) };
+    };
+    const c1 = far(E.x, E.y, tx, E.y), c2 = far(c1.x, c1.y, c1.x, ty);
+    const d1 = far(E.x, E.y, E.x, ty), d2 = far(d1.x, d1.y, tx, d1.y);
+    const dist = p => (p.x - tx) * (p.x - tx) + (p.y - ty) * (p.y - ty);
+    return dist(c2) <= dist(d2) ? c2 : d2;
+  }
+  // Magnet: menempel ke tepi kertas/elemen lain (dengan jarak antarlabel) atau rata dengan tepi mereka.
+  function snapTo(B, E, others, tx, ty, thr) {
+    const g = state.paper.gap;
+    let sx = null, sy = null, dx = thr, dy = thr;
+    const tx_ = c => { const d = Math.abs(tx - c); if (d < dx) { dx = d; sx = c; } };
+    const ty_ = c => { const d = Math.abs(ty - c); if (d < dy) { dy = d; sy = c; } };
+    tx_(B.lo / 100); tx_(B.hx / 100 - E.w); ty_(B.lo / 100); ty_(B.hy / 100 - E.h);
+    others.forEach(o => {
+      tx_(o.x + o.w + g); tx_(o.x - E.w - g); tx_(o.x); tx_(o.x + o.w - E.w);
+      ty_(o.y + o.h + g); ty_(o.y - E.h - g); ty_(o.y); ty_(o.y + o.h - E.h);
+    });
+    return { x: sx != null ? sx : Math.round(tx * 10) / 10, y: sy != null ? sy : Math.round(ty * 10) / 10 };
+  }
+
+  // titik awal manual = susunan Auto Arrange saat ini
+  function seedManual() {
+    const pl = plan('layout', { arrange: 'auto' }), map = {};
+    if (!pl.res.error) pl.res.pages.forEach((cells, pi) => cells.forEach(c => { map[pl.groups[c.gi].keys[c.k]] = [pi, c.x, c.y]; }));
+    state.layout.manual = map; save();
+  }
+
+  function buildEditorEls(pl) {
+    ED.els = [];
+    pl.res.pages.forEach((cells, pi) => cells.forEach(c => {
+      const g = pl.groups[c.gi], it = g.items[c.k], d = dimOf(g.kind, it);
+      ED.els.push({ key: g.keys[c.k], gi: c.gi, k: c.k, kind: g.kind, w: d.w, h: d.h, x: c.x, y: c.y, page: pi });
+    }));
+  }
+  function edName(E) {
+    const it = ED.pl.groups[E.gi].items[E.k];
+    if (E.kind === 'head') return 'Kepala Kunci · ' + it;
+    if (E.kind === 'ring') return 'Key Ring · ' + ((it.main || it.foot || '').trim());
+    return 'Foto · ' + it.name;
+  }
+  const edEl = i => $(`#editCanvas .ed-el[data-i="${i}"]`);
+
+  function renderEditor() {
+    const pl = ED.pl, makers = pl.groups.map(g => makerFor(g.kind));
+    const n = ED.els.reduce((m, e) => Math.max(m, e.page + 1), 1);
+    let html = '';
+    for (let p = 0; p < n; p++) {
+      const inner = ED.els.map((E, i) => E.page !== p ? '' :
+        `<div class="ed-el${i === ED.sel ? ' sel' : ''}" data-i="${i}" style="position:absolute;left:${r4(E.x)}cm;top:${r4(E.y)}cm;width:${E.w}cm;height:${E.h}cm">` +
+        `${makers[E.gi](pl.groups[E.gi].items[E.k], '')}</div>`).join('');
+      html += `<div class="page-tag">Halaman ${p + 1} dari ${n}</div>` +
+        `<div class="sheet-wrap" data-w="${pl.res.pw}" data-h="${pl.res.ph}"><div class="sheet-scale">` +
+        `<div class="sheet" style="--sw:${pl.res.pw}cm;--sh:${pl.res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
+    }
+    $('#editCanvas').innerHTML = html;
+    fitEditor(); edPanel();
+  }
+  function fitEditor() {
+    const cv = $('#editCanvas');
+    if (!cv || $('#editView').hidden) return;
+    const avail = Math.max(200, cv.clientWidth - 24) * ED.zoom;
+    fitSheets(cv, avail);
+    const first = $('.sheet-wrap', cv);
+    ED.scale = first ? avail / (+first.dataset.w * PX_CM) : 1;
+    cv.style.setProperty('--inv', String(1 / ED.scale));
+    $('#edZoom').textContent = Math.round(ED.zoom * 100) + '%';
+  }
+  function edSetZoom(z) {
+    z = clamp(z, 1, 6);
+    const cv = $('#editCanvas');
+    const rx = (cv.scrollLeft + cv.clientWidth / 2) / (cv.scrollWidth || 1), ry = (cv.scrollTop + cv.clientHeight / 2) / (cv.scrollHeight || 1);
+    ED.zoom = z; fitEditor();
+    cv.scrollLeft = rx * cv.scrollWidth - cv.clientWidth / 2;
+    cv.scrollTop = ry * cv.scrollHeight - cv.clientHeight / 2;
+  }
+
+  function edPanel() {
+    const E = ED.els[ED.sel];
+    $('#edHint').hidden = !!E; $('#edSel').hidden = !E;
+    $('#edUndo').disabled = !ED.undo.length;
+    if (!E) return;
+    $('#edName').textContent = edName(E);
+    $('#edSize').textContent = `${fmt(E.w)} × ${fmt(E.h)} cm`;
+    $('#edPage').textContent = 'Hal. ' + (E.page + 1);
+    edFillInputs(true);
+  }
+  function edFillInputs(force) {
+    const E = ED.els[ED.sel]; if (!E) return;
+    const ax = $('#edX'), ay = $('#edY');
+    if (force || document.activeElement !== ax) { ax.value = fmt(E.x); ax.classList.remove('invalid'); }
+    if (force || document.activeElement !== ay) { ay.value = fmt(E.y); ay.classList.remove('invalid'); }
+  }
+  function edSelect(i) {
+    if (ED.sel === i) return;
+    const prev = edEl(ED.sel); if (prev) prev.classList.remove('sel');
+    ED.sel = i;
+    const cur = edEl(i); if (cur) cur.classList.add('sel');
+    edPanel();
+  }
+  function edPaint(i) {
+    const E = ED.els[i], el = edEl(i);
+    if (el) { el.style.left = r4(E.x) + 'cm'; el.style.top = r4(E.y) + 'cm'; }
+    if (i === ED.sel) edFillInputs(false);
+  }
+
+  // simpan semua posisi (halaman kosong dihapus & dinomori ulang) lalu segarkan ringkasan
+  function edStore() {
+    const used = Array.from(new Set(ED.els.map(e => e.page))).sort((x, y) => x - y);
+    const remap = new Map(used.map((p, i) => [p, i]));
+    const shifted = used.some((p, i) => p !== i), map = {};
+    ED.els.forEach(e => { e.page = remap.get(e.page); map[e.key] = [e.page, r4(e.x), r4(e.y)]; });
+    state.layout.manual = map; save(); schedule();
+    if (shifted) renderEditor();
+  }
+  function edCommit(before) {
+    if (before != null) { ED.undo.push(before); if (ED.undo.length > 30) ED.undo.shift(); }
+    edStore(); $('#edUndo').disabled = !ED.undo.length;
+    if (ED.sel >= 0) $('#edPage').textContent = 'Hal. ' + (ED.els[ED.sel].page + 1);
+  }
+  function edUndo() {
+    const snap = ED.undo.pop(); if (snap == null) return;
+    const key = ED.sel >= 0 && ED.els[ED.sel] ? ED.els[ED.sel].key : null;
+    try { state.layout.manual = JSON.parse(snap); } catch (e) { return; }
+    save();
+    ED.pl = plan('layout'); buildEditorEls(ED.pl);
+    ED.sel = key ? ED.els.findIndex(e => e.key === key) : -1;
+    renderEditor(); schedule();
+  }
+  const edSnap = () => JSON.stringify(state.layout.manual);
+
+  function edNudge(dx, dy) {
+    const E = ED.els[ED.sel]; if (!E) return;
+    const B = edBounds(), before = edSnap();
+    const r = settle(B, E, edOthers(ED.sel), E.x + dx, E.y + dy);
+    if (r.x === E.x && r.y === E.y) { toast('Terhalang elemen lain atau tepi kertas'); return; }
+    E.x = r.x; E.y = r.y; edPaint(ED.sel); edCommit(before);
+  }
+  function edMovePage(dir) {
+    const E = ED.els[ED.sel]; if (!E) return;
+    const target = E.page + dir;
+    if (target < 0) { toast('Ini sudah halaman pertama'); return; }
+    const last = ED.els.reduce((m, e) => Math.max(m, e.page), 0);
+    if (target > last && ED.els.filter(e => e.page === E.page).length < 2) { toast('Halaman ini hanya berisi elemen ini'); return; }
+    const B = edBounds(), others = ED.els.filter((e, j) => j !== ED.sel && e.page === target);
+    let pos = null;
+    if (rectOK(B, E.x, E.y, E.w, E.h, others)) pos = { x: E.x, y: E.y };
+    else {
+      const free = [{ x: B.lo, y: B.lo, w: B.hx - B.lo, h: B.hy - B.lo }];
+      others.forEach(o => placeRect(free, Q(o.x), Q(o.y), wU(o.w), wU(o.h)));
+      const f = bestPos(free, wU(E.w), wU(E.h));
+      if (f) pos = { x: f.x / 100, y: f.y / 100 };
+    }
+    if (!pos) { toast('Tidak ada ruang kosong di halaman itu'); return; }
+    const before = edSnap();
+    E.page = target; E.x = pos.x; E.y = pos.y;
+    edCommit(before); renderEditor();
+    const el = edEl(ED.sel); if (el) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+  }
+
+  function openEditor() {
+    if (state.layout.arrange !== 'manual') return;
+    const pl = plan('layout');
+    if (!pl.total) { toast('Aktifkan isi cetakan yang berisi dulu'); return; }
+    if (pl.res.error) { toast('Ada elemen lebih besar dari area cetak. Perbaiki dulu.'); return; }
+    ED.pl = pl; buildEditorEls(pl);
+    ED.sel = -1; ED.zoom = 1; ED.undo = []; ED.drag = null; ED.pending = null;
+    $('#editView').hidden = false;
+    document.body.classList.add('result-open');
+    try { history.pushState({ e: 1 }, ''); } catch (e) { /* abaikan */ }
+    renderEditor();
+  }
+  function closeEditor(fromPop) {
+    if ($('#editView').hidden) return;
+    $('#editView').hidden = true;
+    document.body.classList.remove('result-open');
+    $('#editCanvas').innerHTML = '';
+    ED.pl = null; ED.els = []; ED.sel = -1; ED.drag = null;
+    if (!fromPop && history.state && history.state.e) history.back();
+    schedule();
+  }
+
+  function bindEditor() {
+    const cv = $('#editCanvas');
+    cv.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.ed-el'); if (!el) return;
+      const i = +el.dataset.i;
+      // mouse: langsung geser; sentuh: ketuk dulu untuk memilih, baru geser (agar layar tetap bisa di-scroll)
+      if (!(e.pointerType === 'mouse' || i === ED.sel)) return;
+      edSelect(i);
+      const E = ED.els[i];
+      ED.drag = { i, sx: e.clientX, sy: e.clientY, ox: E.x, oy: E.y, pid: e.pointerId, moved: false,
+        B: edBounds(), others: edOthers(i), before: edSnap(), el };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+    });
+    cv.addEventListener('pointermove', e => {
+      const d = ED.drag; if (!d || e.pointerId !== d.pid) return;
+      const k = 1 / (PX_CM * ED.scale), dxp = e.clientX - d.sx, dyp = e.clientY - d.sy;
+      if (!d.moved && Math.hypot(dxp, dyp) < 3) return;
+      d.moved = true;
+      const E = ED.els[d.i];
+      const s = snapTo(d.B, E, d.others, d.ox + dxp * k, d.oy + dyp * k, Math.min(0.5, 7 * k));
+      const r = settle(d.B, E, d.others, s.x, s.y);
+      E.x = r.x; E.y = r.y; edPaint(d.i);
+    });
+    const end = () => {
+      const d = ED.drag; if (!d) return;
+      ED.drag = null;
+      if (d.moved) edCommit(d.before);
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+    cv.addEventListener('click', e => { const el = e.target.closest('.ed-el'); edSelect(el ? +el.dataset.i : -1); });
+
+    ['edX', 'edY'].forEach(id => {
+      const inp = $('#' + id);
+      inp.addEventListener('input', () => {
+        const E = ED.els[ED.sel]; if (!E) return;
+        const x = parseFloat(String($('#edX').value).replace(',', '.')), y = parseFloat(String($('#edY').value).replace(',', '.'));
+        if (!isFinite(x) || !isFinite(y) || !rectOK(edBounds(), x, y, E.w, E.h, edOthers(ED.sel))) { inp.classList.add('invalid'); return; }
+        $('#edX').classList.remove('invalid'); $('#edY').classList.remove('invalid');
+        if (ED.pending == null) ED.pending = edSnap();
+        E.x = r2(x); E.y = r2(y); edPaint(ED.sel);
+      });
+      inp.addEventListener('change', () => {
+        if (ED.pending != null) { const b = ED.pending; ED.pending = null; edCommit(b); }
+        edFillInputs(true);
+      });
+    });
+    $('#edLeft').addEventListener('click', () => edNudge(-ED.step, 0));
+    $('#edRight').addEventListener('click', () => edNudge(ED.step, 0));
+    $('#edUp').addEventListener('click', () => edNudge(0, -ED.step));
+    $('#edDown').addEventListener('click', () => edNudge(0, ED.step));
+    $('#edStep').addEventListener('click', e => {
+      const b = e.target.closest('button[data-step]'); if (!b) return;
+      ED.step = parseFloat(b.dataset.step);
+      $$('#edStep button').forEach(x => x.classList.toggle('on', x === b));
+    });
+    $('#edPrev').addEventListener('click', () => edMovePage(-1));
+    $('#edNext').addEventListener('click', () => edMovePage(1));
+    $('#edUndo').addEventListener('click', edUndo);
+    $('#edZoomIn').addEventListener('click', () => edSetZoom(ED.zoom * 1.5));
+    $('#edZoomOut').addEventListener('click', () => edSetZoom(ED.zoom / 1.5));
+    $('#btnEditDone').addEventListener('click', () => closeEditor(false));
+
+    $('#btnEditLayout').addEventListener('click', openEditor);
+    $('#btnReseed').addEventListener('click', () => {
+      if (!confirm('Susun ulang dari Auto Arrange? Posisi manual yang sudah Anda atur akan diganti.')) return;
+      seedManual(); schedule(); toast('Susunan manual diatur ulang dari Auto Arrange');
+    });
+  }
+
   // ---------- reset ----------
   async function resetAll() {
     if (!confirm('Kembalikan semua pengaturan ke default? Teks, logo, dan foto akan dihapus (font impor tetap tersimpan).')) return;
@@ -1020,6 +1353,7 @@
     bindAll();
     bindItems();
     bindPhotos();
+    bindEditor();
     syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
 
     $$('.nav-item[data-tab]').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
@@ -1034,8 +1368,8 @@
       setLogo(null); try { await idb.del('logo'); } catch (e) { /* abaikan */ }
     });
 
-    window.addEventListener('popstate', () => closeResult(true));
-    window.addEventListener('resize', () => { fitResult(); schedule(); });
+    window.addEventListener('popstate', () => { closeEditor(true); closeResult(true); });
+    window.addEventListener('resize', () => { fitResult(); fitEditor(); schedule(); });
     window.addEventListener('afterprint', () => { document.title = APP_TITLE; });
 
     $('#btnFontImport').addEventListener('click', () => $('#fontFile').click());

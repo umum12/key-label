@@ -415,7 +415,7 @@ body.app-in .panel>.card:nth-child(3){animation:appIn .6s var(--ease) .17s both}
 /* ================= CETAK ================= */
 @media print{
   html,body{background:#fff!important;overflow:visible!important;height:auto!important;margin:0!important}
-  #boot,.app,.rv-top,.rv-body,.rv-info,.rv-tip,.rv-bottom,.page-tag,.toast{display:none!important}
+  #editView,#boot,.app,.rv-top,.rv-body,.rv-info,.rv-tip,.rv-bottom,.page-tag,.toast{display:none!important}
   #resultView{position:static!important;inset:auto!important;overflow:visible!important;
     background:#fff!important;padding:0!important;display:block!important;animation:none!important}
   #printArea{padding:0!important;margin:0!important}
@@ -426,3 +426,35 @@ body.app-in .panel>.card:nth-child(3){animation:appIn .6s var(--ease) .17s both}
   .sheet{box-shadow:none!important;border-radius:0!important;height:calc(var(--sh) - 0.04cm)!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ---- editor manual ---- */
+.lb.pf{position:relative}
+.manual-actions{display:flex;gap:8px;margin-top:12px}
+.manual-actions .btn{flex:1}
+#editView{position:fixed;inset:0;z-index:60;background:#dde3ee;display:flex;flex-direction:column}
+#editView[hidden]{display:none}
+#editView .rv-top{position:static}
+#editView .rv-top-in{max-width:none;gap:6px}
+.ed-spacer{flex:1}
+.ed-zoom{min-width:44px;text-align:center;font-weight:700;font-size:13px;color:#475569}
+#editCanvas{flex:1;overflow:auto;padding:8px 12px 16px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+#editCanvas .sheet{box-shadow:0 2px 12px rgba(15,23,42,.18)}
+.ed-el{cursor:grab;touch-action:pan-x pan-y;outline:1px dashed rgba(29,78,216,.0)}
+.ed-el.sel{outline:calc(2px * var(--inv,1)) solid #1d4ed8;outline-offset:calc(1px * var(--inv,1));z-index:2;touch-action:none}
+.ed-el>*{pointer-events:none}
+.ed-panel{background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(15,23,42,.08)}
+.ed-hint{display:flex;gap:8px;align-items:center;color:#475569;font-size:14px}
+.ed-hint .ic{width:18px;height:18px;flex:none}
+.ed-head{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.ed-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.ed-row{display:flex;gap:8px;align-items:flex-end}
+.ed-f{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:#64748b;flex:1;min-width:0}
+.ed-f input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-weight:600;font-size:16px;font-family:inherit;width:100%}
+.ed-f input.invalid{border-color:#dc2626;background:#fef2f2;color:#b91c1c}
+.ed-pad{display:grid;grid-template-columns:repeat(4,40px);gap:4px}
+.ed-pad button{height:44px;border:1px solid var(--line);background:#f8fafc;border-radius:10px;display:grid;place-items:center;color:#1e293b}
+.ed-pad button:active{background:var(--brand-50)}
+.ed-row2{display:flex;gap:8px;margin-top:8px;align-items:center}
+.ed-row2 .btn{flex:none;min-height:40px;padding:0 12px}
+.ed-step{flex:1;min-width:0}
+.ed-step button{min-height:38px}
