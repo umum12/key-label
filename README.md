@@ -12,7 +12,7 @@ Tanpa backend, tanpa login. Semua data tersimpan di perangkat (localStorage + In
 
 ## Menu (bottom navigation)
 - **Kunci** — berisi dua pilihan (tab): **Kepala Kunci** dan **Key Ring** (dengan logo). Generate di sini mencetak tab yang sedang dibuka.
-- **Dokumen** — *Mailing Address Label*: data penerima (Kepada Yth., nama, alamat, telepon opsional) dan pengirim (nama/perusahaan, alamat, telepon, logo opsional yang bisa dinyalakan/dimatikan), border Solid/Dashed/Dotted yang mengelilingi seluruh label, ukuran label (default 10 × 6 cm), jumlah salinan, dan preview langsung. Penerima ditampilkan besar, pengirim lebih kecil; teks panjang otomatis dikecilkan agar tidak terpotong.
+- **Dokumen** — *Mailing Address Label*: daftar penerima dengan **Tambah item** (tiap item: nama, alamat, telepon opsional, jumlah salinan; bisa digandakan/dihapus) sehingga beberapa label berbeda masuk satu PDF; pengirim dengan pilihan **Samakan Pengirim** (satu pengirim untuk semua item) atau **Pengirim Berbeda** (tiap item punya pengirim sendiri); logo opsional (dipakai semua item, bisa dinyalakan/dimatikan), border Solid/Dashed/Dotted yang mengelilingi seluruh label, ukuran label (default 10 × 6 cm), jumlah salinan, dan preview langsung. Penerima ditampilkan besar, pengirim lebih kecil; teks panjang otomatis dikecilkan agar tidak terpotong.
 - **Gambar** — pilih banyak gambar dari galeri; tiap gambar punya lebar/tinggi (cm), mode *Isi & crop* (zoom + geser untuk crop dan posisi) atau *Muat utuh*, jumlah salinan, **Keterangan** dan **Timestamp** opsional di bawah gambar (timestamp default dari waktu pengambilan/EXIF, bisa diedit), border gambar (Tanpa/Solid/Putus/Titik) untuk semua gambar, urutan (naik/turun), dan hapus. Tombol **Isi sisa ruang** mengubah ukuran gambar menjadi ruang kosong terbesar di kertas.
 - **Layout** — **Isi cetakan** (switch ON/OFF + jumlah item): Kepala Kunci, Key Ring, Gambar, dan Dokumen digabung dalam satu layout dan satu PDF. Gabungkan Kepala Kunci, Key Ring, Gambar, dan Dokumen dalam satu layout cetak. **Auto Arrange** menaruh elemen terbesar dulu lalu mengisi sisa ruang (hemat kertas); **Berurutan** menyusun sesuai urutan; **Manual** membuka editor posisi: ketuk elemen lalu seret (magnet ke tepi), atau isi X/Y (cm), tombol geser halus, pindah halaman, zoom, putar 90° (tombol 90°), dan urungkan. Posisi tersimpan; elemen baru otomatis masuk ke ruang kosong. Ukuran fisik tiap elemen tetap, tidak bertumpuk, tidak keluar batas kertas. Preview halaman sama persis dengan hasil cetak. Pengaturan kertas (A5/A4/manual), margin, jarak, dan impor font ada di sini.
 - Tombol **Generate** (tengah) membuka hasil lalu **Print / Preview** → pilih *Save as PDF* di dialog cetak (skala 100%).
@@ -28,7 +28,7 @@ Periksa lisensi font sebelum dipakai.
 
 ## Catatan
 - Semua path bersifat relatif, jadi aman di sub-folder GitHub Pages.
-- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v10`) agar cache diperbarui.
+- Setelah memperbarui file, naikkan `VERSION` di `sw.js` (mis. `klg-v11`) agar cache diperbarui.
 - Font (Oswald, Roboto Condensed, dll.) dimuat dari Google Fonts saat pertama online, lalu di-cache untuk offline.
 - Cetak: tombol **Print / Preview** membuka dialog cetak browser. Pilih skala **100%**, margin **Tidak ada**,
   ukuran kertas sesuai pilihan (A5 / A4 / manual), lalu cetak atau *Save as PDF*.

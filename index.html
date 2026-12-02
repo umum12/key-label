@@ -265,19 +265,26 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span>Data penerima</span></div>
-        <label class="field"><span>Kepada Yth.</span><input type="text" maxlength="40" data-bind="doc.toLabel"></label>
-        <label class="field"><span>Nama penerima</span><input type="text" maxlength="80" data-bind="doc.toName"></label>
-        <label class="field"><span>Alamat lengkap</span><textarea rows="3" maxlength="300" data-bind="doc.toAddr"></textarea></label>
-        <label class="field last"><span>Nomor telepon (opsional)</span><input type="text" inputmode="tel" maxlength="40" data-bind="doc.toPhone"></label>
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span>Daftar penerima</span></div>
+        <label class="field"><span>Judul penerima</span><input type="text" maxlength="40" data-bind="doc.toLabel"></label>
+        <div id="docItems"></div>
+        <button class="btn btn-add" id="btnAddDocItem" type="button"><svg class="ic"><use href="#i-plus"/></svg>Tambah item</button>
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Data pengirim</span></div>
-        <label class="field"><span>Nama pengirim / perusahaan</span><input type="text" maxlength="80" data-bind="doc.fromName"></label>
-        <label class="field"><span>Alamat pengirim</span><textarea rows="2" maxlength="300" data-bind="doc.fromAddr"></textarea></label>
-        <label class="field"><span>Nomor telepon</span><input type="text" inputmode="tel" maxlength="40" data-bind="doc.fromPhone"></label>
-        <label class="check"><span>Tampilkan logo</span><input type="checkbox" data-bind="doc.logoOn"></label>
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Pengirim</span></div>
+        <div class="seg" data-seg="doc.senderMode">
+          <button type="button" data-v="same">Samakan Pengirim</button>
+          <button type="button" data-v="each">Pengirim Berbeda</button>
+        </div>
+        <div class="hint note" data-show="doc.senderMode=same">Semua item memakai pengirim yang sama.</div>
+        <div class="hint note" data-show="doc.senderMode=each">Isi pengirim pada tiap item di daftar penerima di atas.</div>
+        <div data-show="doc.senderMode=same" class="sender-same">
+          <label class="field"><span>Nama pengirim / perusahaan</span><input type="text" maxlength="80" data-bind="doc.fromName"></label>
+          <label class="field"><span>Alamat pengirim</span><textarea rows="2" maxlength="300" data-bind="doc.fromAddr"></textarea></label>
+          <label class="field"><span>Nomor telepon</span><input type="text" inputmode="tel" maxlength="40" data-bind="doc.fromPhone"></label>
+        </div>
+        <label class="check"><span>Tampilkan logo (dipakai semua item)</span><input type="checkbox" data-bind="doc.logoOn"></label>
         <div class="logo-row" data-show="doc.logoOn=true">
           <div class="logo-thumb" id="docLogoThumb"></div>
           <div class="logo-actions">
@@ -300,7 +307,7 @@
           <label class="field"><span>Lebar (cm)</span><input type="text" inputmode="decimal" data-bind="doc.w" data-type="num" data-min="2" data-max="30"></label>
           <label class="field"><span>Tinggi (cm)</span><input type="text" inputmode="decimal" data-bind="doc.h" data-type="num" data-min="2" data-max="30"></label>
         </div>
-        <label class="field last"><span>Jumlah salinan</span><input type="text" inputmode="numeric" data-bind="doc.copies" data-type="num" data-min="1" data-max="100"></label>
+        <div class="hint">Jumlah salinan diatur pada tiap item penerima.</div>
       </div>
 
       <div class="card">

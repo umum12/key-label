@@ -490,3 +490,8 @@ textarea[data-bind]{width:100%;border:1px solid var(--line);border-radius:12px;p
 .dl-ft{min-width:0;flex:1}
 .dl-fn{font-weight:700}
 .dl-fa{white-space:pre-line}
+
+.item textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;min-height:60px;background:#fff}
+.item-from{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.item-from>b{display:block;font-size:13px;margin-bottom:8px;color:var(--brand)}
+.sender-same[hidden]{display:none}

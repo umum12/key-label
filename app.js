@@ -37,10 +37,11 @@
     layout: { include: { head: true, ring: true, photo: true, doc: false }, arrange: 'auto', manual: {} },
     photos: [],
     photoStyle: { border: 'none' },
-    doc: { w: 10, h: 6, border: 'solid', copies: 1, logoOn: false,
-      toLabel: 'Kepada Yth.', toName: 'Budi Santoso',
-      toAddr: 'Jl. Merdeka No. 12, RT 03/RW 05\nKel. Sukamaju, Kec. Cibeunying\nBandung 40123', toPhone: '0812-3456-7890',
-      fromName: 'PT Contoh Sejahtera', fromAddr: 'Jl. Industri Raya No. 8, Jakarta 13210', fromPhone: '021-5550-1234' },
+    doc: { w: 10, h: 6, border: 'solid', logoOn: false, toLabel: 'Kepada Yth.', senderMode: 'same',
+      fromName: 'PT Contoh Sejahtera', fromAddr: 'Jl. Industri Raya No. 8, Jakarta 13210', fromPhone: '021-5550-1234',
+      active: 0,
+      items: [{ toName: 'Budi Santoso', toAddr: 'Jl. Merdeka No. 12, RT 03/RW 05\nKel. Sukamaju, Kec. Cibeunying\nBandung 40123', toPhone: '0812-3456-7890', qty: 1,
+        fromName: 'PT Contoh Sejahtera', fromAddr: 'Jl. Industri Raya No. 8, Jakarta 13210', fromPhone: '021-5550-1234' }] },
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '1.R1\n1.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
@@ -71,8 +72,21 @@
     if (s.keyTab !== 'ring') s.keyTab = 'head';
     if (['solid', 'dashed', 'dotted'].indexOf(s.doc.border) < 0) s.doc.border = 'solid';
     s.doc.w = Math.min(30, Math.max(2, +s.doc.w || 10)); s.doc.h = Math.min(30, Math.max(2, +s.doc.h || 6));
-    s.doc.copies = Math.min(100, Math.max(1, Math.round(+s.doc.copies || 1)));
-    ['toLabel', 'toName', 'toAddr', 'toPhone', 'fromName', 'fromAddr', 'fromPhone'].forEach(k => { s.doc[k] = String(s.doc[k] == null ? '' : s.doc[k]).slice(0, 400); });
+    if (s.doc.senderMode !== 'each') s.doc.senderMode = 'same';
+    s.doc.toLabel = String(s.doc.toLabel == null ? '' : s.doc.toLabel).slice(0, 40);
+    ['fromName', 'fromAddr', 'fromPhone'].forEach(k => { s.doc[k] = String(s.doc[k] == null ? '' : s.doc[k]).slice(0, 300); });
+    let rawDoc = null;
+    try { rawDoc = (JSON.parse(localStorage.getItem(LS_KEY)) || {}).doc; } catch (e) { /* abaikan */ }
+    if (rawDoc && !Array.isArray(rawDoc.items)) { // migrasi dari versi satu label
+      s.doc.items = [{ toName: rawDoc.toName, toAddr: rawDoc.toAddr, toPhone: rawDoc.toPhone, qty: rawDoc.copies }];
+    }
+    if (!Array.isArray(s.doc.items) || !s.doc.items.length) s.doc.items = defaults().doc.items;
+    s.doc.items = s.doc.items.slice(0, 200).map(it => {
+      const o = it && typeof it === 'object' ? it : {}, t = (k, n) => String(o[k] == null ? '' : o[k]).slice(0, n);
+      return { toName: t('toName', 80), toAddr: t('toAddr', 300), toPhone: t('toPhone', 40), qty: Math.min(100, Math.max(1, Math.round(+o.qty || 1))),
+        fromName: o.fromName == null ? s.doc.fromName : t('fromName', 80), fromAddr: o.fromAddr == null ? s.doc.fromAddr : t('fromAddr', 300), fromPhone: o.fromPhone == null ? s.doc.fromPhone : t('fromPhone', 40) };
+    });
+    if (!(s.doc.active >= 0 && s.doc.active < s.doc.items.length)) s.doc.active = 0;
     s.doc.logoOn = !!s.doc.logoOn;
     if (['auto', 'order', 'manual'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
     const man = {};
@@ -237,9 +251,10 @@
         for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push({ it, key: 'r|' + idx + '|' + i });
       });
     } else if (kind === 'doc') {
-      const d = state.doc;
-      if (!(d.toName.trim() || d.toAddr.trim() || d.toPhone.trim())) return out;
-      for (let i = 0; i < Math.max(1, Math.round(d.copies || 1)); i++) out.push({ it: d, key: 'd|0|' + i });
+      state.doc.items.forEach((it, idx) => {
+        if (!(it.toName.trim() || it.toAddr.trim() || it.toPhone.trim())) return;
+        for (let i = 0; i < Math.max(1, Math.round(it.qty || 1)); i++) out.push({ it, key: 'd|' + idx + '|' + i });
+      });
     } else {
       state.photos.forEach(p => {
         if (!photoURLs.has(p.id)) return;
@@ -452,6 +467,12 @@
       (fp ? `<div class="dl-fa" style="font-size:${S}cm">${esc(fp)}</div>` : '') + '</div></div>' : '';
     return to + from;
   }
+  // data efektif satu label: penerima dari item; pengirim dari pengaturan bersama atau milik item
+  function docEff(it) {
+    const d = state.doc, same = d.senderMode !== 'each', s = same ? d : it;
+    return { w: d.w, h: d.h, border: d.border, toLabel: d.toLabel, toName: it.toName, toAddr: it.toAddr, toPhone: it.toPhone,
+      fromName: s.fromName, fromAddr: s.fromAddr, fromPhone: s.fromPhone };
+  }
   const docBox = d => `width:${d.w}cm;border:${DOC_BD}cm ${d.border} #000;`;
   function docFit(d, logoUrl) {
     const key = JSON.stringify([d.w, d.h, d.border, d.toLabel, d.toName, d.toAddr, d.toPhone, d.fromName, d.fromAddr, d.fromPhone, !!logoUrl]);
@@ -475,8 +496,8 @@
     return out;
   }
   function docFactory() {
-    return (d, pos) => {
-      const url = d.logoOn && docLogo ? docLogo.url : '';
+    return (item, pos) => {
+      const d = docEff(item), url = state.doc.logoOn && docLogo ? docLogo.url : '';
       const f = docFit(d, url);
       return `<div class="dl" style="${docBox(d)}height:${d.h}cm;${pos || ''}">${docInner(d, f.R, url)}</div>`;
     };
@@ -531,11 +552,12 @@
   function previewDoc() {
     const el = $('#docPreview'), d = state.doc;
     $('#docDim').textContent = `${fmt(d.w)} × ${fmt(d.h)} cm`;
-    if (!entriesOf('doc').length) { el.innerHTML = '<div class="empty">Isi data penerima di bawah</div>'; return; }
+    const it = d.items[d.active] || d.items[0];
+    if (!(it.toName.trim() || it.toAddr.trim() || it.toPhone.trim())) { el.innerHTML = '<div class="empty">Isi data penerima di bawah</div>'; $('#docWarn').hidden = true; return; }
     const cw = (el.clientWidth || window.innerWidth - 60) - 24;
     const s = Math.min(cw / (d.w * PX_CM), 300 / (d.h * PX_CM), 1.6);
-    el.innerHTML = scaled(docFactory()(d, ''), d.w, d.h, s);
-    const f = docFit(d, d.logoOn && docLogo ? docLogo.url : '');
+    el.innerHTML = scaled(docFactory()(it, ''), d.w, d.h, s);
+    const f = docFit(docEff(it), d.logoOn && docLogo ? docLogo.url : '');
     $('#docWarn').hidden = f.fits;
   }
 
@@ -690,6 +712,12 @@
       state.paper.w = PAPERS[state.paper.size][0];
       state.paper.h = PAPERS[state.paper.size][1];
       $$('[data-bind="paper.w"],[data-bind="paper.h"]').forEach(writeEl);
+    }
+    if (path === 'doc.senderMode') {
+      if (state.doc.senderMode === 'each') state.doc.items.forEach(it => { // item tanpa pengirim → mulai dari pengirim bersama
+        if (!(it.fromName.trim() || it.fromAddr.trim() || it.fromPhone.trim())) { it.fromName = state.doc.fromName; it.fromAddr = state.doc.fromAddr; it.fromPhone = state.doc.fromPhone; }
+      });
+      renderDocItems();
     }
     if (path === 'layout.arrange' && state.layout.arrange === 'manual' && !Object.keys(state.layout.manual).length) seedManual();
     // input lain yang terikat ke data yang sama ikut diperbarui
@@ -876,6 +904,72 @@
       state.ring.active = state.ring.items.length - 1;
       renderItems(); schedule(); save();
       const last = $$('#ringItems .in-main').pop();
+      if (last) { last.focus(); last.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    });
+  }
+
+  // ---------- daftar item dokumen (penerima) ----------
+  const blankDocItem = () => {
+    const d = state.doc;
+    return { toName: '', toAddr: '', toPhone: '', qty: 1, fromName: d.fromName, fromAddr: d.fromAddr, fromPhone: d.fromPhone };
+  };
+  function renderDocItems() {
+    const d = state.doc, each = d.senderMode === 'each';
+    $('#docItems').innerHTML = d.items.map((it, i) =>
+      `<div class="item${i === d.active ? ' active' : ''}" data-i="${i}">
+        <div class="item-top"><span class="item-no">${i + 1}</span><span class="item-live">Dipratinjau</span>
+          <label class="qty-l"><span>Jumlah</span><input type="text" inputmode="numeric" class="qty" value="${it.qty || 1}" aria-label="Jumlah salinan item ${i + 1}"></label>
+          <button type="button" class="icon-btn dup" aria-label="Gandakan item ${i + 1}" title="Gandakan">${ic('copy')}</button>
+          <button type="button" class="icon-btn del" aria-label="Hapus item ${i + 1}" title="Hapus">${ic('trash')}</button></div>
+        <label class="mini"><span>Nama penerima</span><input type="text" class="d-name" maxlength="80" value="${esc(it.toName)}" autocomplete="off"></label>
+        <label class="mini"><span>Alamat lengkap</span><textarea class="d-addr" rows="3" maxlength="300">${esc(it.toAddr)}</textarea></label>
+        <label class="mini"><span>Telepon (opsional)</span><input type="text" class="d-phone" inputmode="tel" maxlength="40" value="${esc(it.toPhone)}"></label>
+        ${each ? `<div class="item-from"><b>Pengirim item ini</b>
+          <label class="mini"><span>Nama pengirim / perusahaan</span><input type="text" class="d-fname" maxlength="80" value="${esc(it.fromName)}"></label>
+          <label class="mini"><span>Alamat pengirim</span><textarea class="d-faddr" rows="2" maxlength="300">${esc(it.fromAddr)}</textarea></label>
+          <label class="mini"><span>Telepon pengirim</span><input type="text" class="d-fphone" inputmode="tel" maxlength="40" value="${esc(it.fromPhone)}"></label></div>` : ''}
+      </div>`).join('');
+  }
+  function setDocActive(i) {
+    if (state.doc.active === i) return;
+    state.doc.active = i;
+    $$('#docItems .item').forEach((el, k) => el.classList.toggle('active', k === i));
+    schedule(); save();
+  }
+  function bindDocItems() {
+    const box = $('#docItems'), d = state.doc;
+    const FIELD = { 'd-name': 'toName', 'd-addr': 'toAddr', 'd-phone': 'toPhone', 'd-fname': 'fromName', 'd-faddr': 'fromAddr', 'd-fphone': 'fromPhone' };
+    box.addEventListener('input', e => {
+      const row = e.target.closest('.item'); if (!row) return;
+      const i = +row.dataset.i, it = state.doc.items[i], cl = e.target.classList;
+      const k = Object.keys(FIELD).find(c => cl.contains(c));
+      if (k) it[FIELD[k]] = e.target.value;
+      else if (cl.contains('qty')) it.qty = Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1));
+      else return;
+      state.doc.active = i;
+      $$('#docItems .item').forEach((el, n) => el.classList.toggle('active', n === i));
+      schedule(); save();
+    });
+    box.addEventListener('focusin', e => { const row = e.target.closest('.item'); if (row) setDocActive(+row.dataset.i); });
+    box.addEventListener('click', e => {
+      const row = e.target.closest('.item'); if (!row) return;
+      const i = +row.dataset.i, items = state.doc.items;
+      if (e.target.closest('.del')) {
+        if (items.length === 1) items[0] = blankDocItem();
+        else items.splice(i, 1);
+        state.doc.active = Math.min(state.doc.active, items.length - 1);
+        renderDocItems(); schedule(); save();
+      } else if (e.target.closest('.dup')) {
+        items.splice(i + 1, 0, Object.assign({}, items[i]));
+        state.doc.active = i + 1;
+        renderDocItems(); schedule(); save();
+      }
+    });
+    $('#btnAddDocItem').addEventListener('click', () => {
+      state.doc.items.push(blankDocItem());
+      state.doc.active = state.doc.items.length - 1;
+      renderDocItems(); schedule(); save();
+      const last = $$('#docItems .d-name').pop();
       if (last) { last.focus(); last.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     });
   }
@@ -1545,7 +1639,7 @@
     setLogo(null); setDocLogo(null);
     try { await idb.del('logo'); await idb.del('doclogo'); } catch (e) { /* abaikan */ }
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* abaikan */ }
-    syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
+    syncEls(); renderItems(); renderDocItems(); renderPhotos(); applyTab(); schedule();
     toast('Pengaturan dikembalikan ke default');
   }
 
@@ -1564,7 +1658,8 @@
     bindItems();
     bindPhotos();
     bindEditor();
-    syncEls(); renderItems(); renderPhotos(); applyTab(); schedule();
+    bindDocItems();
+    syncEls(); renderItems(); renderDocItems(); renderPhotos(); applyTab(); schedule();
 
     $$('.nav-item[data-tab]').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
     document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) setTab(g.dataset.goto); });
