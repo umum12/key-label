@@ -115,6 +115,10 @@
       <button type="button" data-goto="head"><svg class="ic"><use href="#i-key"/></svg>Kepala Kunci</button>
       <button type="button" data-goto="ring"><svg class="ic"><use href="#i-tag"/></svg>Key Ring</button>
     </div>
+    <div class="seg keyseg" id="docSeg" role="tablist" aria-label="Jenis dokumen" hidden>
+      <button type="button" data-goto="doc"><svg class="ic"><use href="#i-file"/></svg>Mailing Label</button>
+      <button type="button" data-goto="tj"><svg class="ic"><use href="#i-layers"/></svg>Label T&amp;J</button>
+    </div>
     <!-- ================= KEPALA KUNCI ================= -->
     <section id="panel-head" class="panel">
       <div class="card">
@@ -315,6 +319,60 @@
       </div>
     </section>
 
+    <!-- ================= LABEL T&J ================= -->
+    <section id="panel-tj" class="panel" hidden>
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-eye"/></svg></span>Preview label</span><span class="chip" id="tjDim"></span></div>
+        <div class="preview" id="tjPreview"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Template T&amp;J</span></div>
+        <label class="field"><span>Nomor / seri label</span><select data-bind="tj.tpl" data-tjtpl></select></label>
+        <div class="hint note tj-spec"></div>
+        <div class="hint warn-note tj-chk" hidden></div>
+        <div class="card-sub" data-show="tj.tpl=custom">
+          <div class="row2">
+            <label class="field"><span>Lebar label (mm)</span><input type="text" inputmode="decimal" data-bind="tj.cw" data-type="num" data-min="3" data-max="300"></label>
+            <label class="field"><span>Tinggi label (mm)</span><input type="text" inputmode="decimal" data-bind="tj.ch" data-type="num" data-min="3" data-max="300"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Kolom</span><input type="text" inputmode="numeric" data-bind="tj.cols" data-type="num" data-min="1" data-max="40"></label>
+            <label class="field"><span>Baris</span><input type="text" inputmode="numeric" data-bind="tj.rows" data-type="num" data-min="1" data-max="60"></label>
+          </div>
+          <div class="field"><span>Bentuk</span>
+            <div class="seg" data-seg="tj.cshape"><button type="button" data-v="rect">Persegi</button><button type="button" data-v="circle">Bulat</button></div>
+          </div>
+        </div>
+        <button class="paper-link" data-goto="layout" type="button"><svg class="ic"><use href="#i-sliders"/></svg><span>Ukuran lembar, margin, jarak &amp; kalibrasi ada di menu Layout</span><span class="pl-go">Buka<svg class="ic"><use href="#i-chevron"/></svg></span></button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-list"/></svg></span>Daftar label</span><span class="chip tj-count"></span></div>
+        <div id="tjItems"></div>
+        <button class="btn btn-add" id="btnAddTjItem" type="button"><svg class="ic"><use href="#i-plus"/></svg>Tambah item</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-type"/></svg></span>Teks</span></div>
+        <label class="field"><span>Font</span><select data-bind="tj.font" data-fonts></select></label>
+        <div class="row2">
+          <label class="field"><span>Ukuran teks (pt)</span><input type="text" inputmode="decimal" data-bind="tj.size" data-type="num" data-min="3" data-max="60"></label>
+          <label class="check"><span>Baris utama tebal</span><input type="checkbox" data-bind="tj.bold"></label>
+        </div>
+        <div class="field last"><span>Perataan</span>
+          <div class="seg" data-seg="tj.align"><button type="button" data-v="left">Kiri</button><button type="button" data-v="center">Tengah</button><button type="button" data-v="right">Kanan</button></div>
+        </div>
+        <div class="hint">Teks otomatis mengecil bila tidak muat, jadi tidak terpotong.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Preview lembar</span></div>
+        <div class="hint warn-note tj-err" hidden><svg class="ic"><use href="#i-alert"/></svg>Grid label melebihi lembar. Sesuaikan margin, offset, atau ukuran kertas di Layout.</div>
+        <div class="pages" id="tjSheet"></div>
+      </div>
+    </section>
+
     <!-- ================= LAYOUT ================= -->
     <section id="panel-layout" class="panel" hidden>
       <div class="card">
@@ -323,6 +381,7 @@
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-tag"/></svg></span><span class="inc-t"><b>Key Ring</b><small id="cntRing">0 label</small></span><input type="checkbox" data-bind="layout.include.ring"></label>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-image"/></svg></span><span class="inc-t"><b>Gambar</b><small id="cntPhoto">0 gambar</small></span><input type="checkbox" data-bind="layout.include.photo"></label>
         <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span><span class="inc-t"><b>Dokumen</b><small id="cntDoc">0 label</small></span><input type="checkbox" data-bind="layout.include.doc"></label>
+        <label class="inc"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span><span class="inc-t"><b>Label T&amp;J</b><small id="cntTj">0 label</small></span><input type="checkbox" data-bind="layout.include.tj"></label>
       </div>
 
       <div class="card">
@@ -348,11 +407,51 @@
       </div>
 
       <div class="card">
+        <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Format kertas T&amp;J</span><span class="chip tj-count"></span></div>
+        <label class="field"><span>Nomor / seri label</span><select data-bind="tj.tpl" data-tjtpl></select></label>
+        <div class="hint note tj-spec"></div>
+        <div class="hint warn-note tj-chk" hidden></div>
+        <label class="field"><span>Ukuran lembar stiker</span>
+          <select data-bind="tj.sheet">
+            <option value="A4">A4 (21 × 29,7 cm)</option>
+            <option value="TJ165">T&amp;J 21 × 16,5 cm</option>
+            <option value="A3">A3 (29,7 × 42 cm)</option>
+            <option value="A5">A5 (14,8 × 21 cm)</option>
+            <option value="A6">A6 (10,5 × 14,8 cm)</option>
+            <option value="F4">F4 (21,5 × 33 cm)</option>
+          </select></label>
+        <div class="hint warn-note tj-err" hidden><svg class="ic"><use href="#i-alert"/></svg>Grid label melebihi lembar. Kurangi margin/offset atau ganti ukuran lembar.</div>
+        <div class="cal-box">
+          <div class="cal-title">Kalibrasi (mm)</div>
+          <div class="row2">
+            <label class="field"><span>Margin atas</span><input type="text" inputmode="decimal" data-bind="tj.mt" data-type="num" data-min="0" data-max="400"></label>
+            <label class="field"><span>Margin kiri</span><input type="text" inputmode="decimal" data-bind="tj.ml" data-type="num" data-min="0" data-max="400"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Jarak antar kolom</span><input type="text" inputmode="decimal" data-bind="tj.gx" data-type="num" data-min="0" data-max="400"></label>
+            <label class="field"><span>Jarak antar baris</span><input type="text" inputmode="decimal" data-bind="tj.gy" data-type="num" data-min="0" data-max="400"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Geser X (offset)</span><input type="text" inputmode="decimal" data-bind="tj.ox" data-type="num" data-min="-30" data-max="30"></label>
+            <label class="field"><span>Geser Y (offset)</span><input type="text" inputmode="decimal" data-bind="tj.oy" data-type="num" data-min="-30" data-max="30"></label>
+          </div>
+          <label class="field"><span>Mulai dari label ke-</span><input type="text" inputmode="numeric" data-bind="tj.start" data-type="num" data-min="1" data-max="999"></label>
+          <label class="check"><span>Tampilkan garis bantu stiker (tidak ikut tercetak)</span><input type="checkbox" data-bind="tj.guide"></label>
+          <button class="btn" id="btnTjReset" type="button"><svg class="ic"><use href="#i-reset"/></svg>Kembalikan ke standar template</button>
+        </div>
+        <div class="hint">Margin dan jarak awal hanya perkiraan dari katalog. Cetak satu lembar uji pada kertas biasa, tempelkan ke lembar stiker sambil disorot cahaya, lalu koreksi dengan Geser X/Y dan margin.</div>
+      </div>
+
+      <div class="card">
         <div class="card-title"><span class="ct"><span class="ct-ic"><svg class="ic"><use href="#i-file"/></svg></span>Kertas &amp; jarak</span></div>
         <label class="field"><span>Ukuran kertas</span>
           <select data-bind="paper.size">
-            <option value="A5">A5 (14,8 × 21 cm)</option>
+            <option value="A3">A3 (29,7 × 42 cm)</option>
             <option value="A4">A4 (21 × 29,7 cm)</option>
+            <option value="A5">A5 (14,8 × 21 cm)</option>
+            <option value="A6">A6 (10,5 × 14,8 cm)</option>
+            <option value="A7">A7 (7,4 × 10,5 cm)</option>
+            <option value="F4">F4 (21,5 × 33 cm)</option>
             <option value="custom">Manual</option>
           </select></label>
         <div class="row2" data-show="paper.size=custom">
@@ -390,7 +489,7 @@
     <div class="navinfo" id="summary"></div>
     <nav class="navbar" aria-label="Menu utama">
       <button class="nav-item active" data-tab="key" type="button"><svg class="ic"><use href="#i-key"/></svg><span>Kunci</span></button>
-      <button class="nav-item" data-tab="doc" type="button"><svg class="ic"><use href="#i-file"/></svg><span>Dokumen</span></button>
+      <button class="nav-item" data-tab="docs" type="button"><svg class="ic"><use href="#i-file"/></svg><span>Dokumen</span></button>
       <button class="nav-fab" id="btnGenerate" type="button" aria-label="Generate"><span class="fab-ic"><svg class="ic"><use href="#i-sparkles"/></svg></span><span>Generate</span></button>
       <button class="nav-item" data-tab="photo" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Gambar</span></button>
       <button class="nav-item" data-tab="layout" type="button"><svg class="ic"><use href="#i-layout"/></svg><span>Layout</span></button>
@@ -457,6 +556,7 @@
 <input type="file" id="photoFile" accept="image/*" multiple hidden>
 <input type="file" id="fontFile" multiple accept=".ttf,.otf,.woff,.woff2,font/*,application/font-sfnt,application/x-font-ttf,application/x-font-otf,application/octet-stream" hidden>
 
+<script src="tj-templates.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

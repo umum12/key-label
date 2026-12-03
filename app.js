@@ -27,14 +27,18 @@
     'mono': { name: 'Roboto Mono', fam: 'Roboto Mono', css: "'Roboto Mono',Consolas,'Courier New',monospace" },
     'system': { name: 'Sistem (Arial)', fam: null, css: 'Arial,Helvetica,sans-serif' }
   };
-  const PAPERS = { A5: [14.8, 21], A4: [21, 29.7] };
+  const TJ = window.TJ_TEMPLATES || [];
+  const TJ_BY_NO = {}; TJ.forEach(t => { TJ_BY_NO[t.no] = t; });
+  const PAPERS = { A3: [29.7, 42], A4: [21, 29.7], A5: [14.8, 21], A6: [10.5, 14.8], A7: [7.4, 10.5], F4: [21.5, 33] };
 
+  const TJ_SHEETS = Object.assign({ TJ165: [21, 16.5] }, PAPERS);
   const defaults = () => ({
     v: 1,
     tab: 'head',
     keyTab: 'head',
+    docTab: 'doc',
     paper: { size: 'A5', w: 14.8, h: 21, orient: 'portrait', margin: 0.8, gap: 0.3 },
-    layout: { include: { head: true, ring: true, photo: true, doc: false }, arrange: 'auto', manual: {} },
+    layout: { include: { head: true, ring: true, photo: true, doc: false, tj: false }, arrange: 'auto', manual: {} },
     photos: [],
     photoStyle: { border: 'none' },
     doc: { w: 10, h: 6, border: 'solid', logoOn: false, toLabel: 'Kepada Yth.', senderMode: 'same',
@@ -42,6 +46,10 @@
       active: 0,
       items: [{ toName: 'Budi Santoso', toAddr: 'Jl. Merdeka No. 12, RT 03/RW 05\nKel. Sukamaju, Kec. Cibeunying\nBandung 40123', toPhone: '0812-3456-7890', qty: 1,
         fromName: 'PT Contoh Sejahtera', fromAddr: 'Jl. Industri Raya No. 8, Jakarta 13210', fromPhone: '021-5550-1234' }] },
+    tj: { tpl: '103', sheet: 'A4', mt: 7, ml: 6, gx: 3, gy: 2, ox: 0, oy: 0, start: 1, guide: true,
+      cw: 40, ch: 20, cols: 4, rows: 10, cshape: 'rect',
+      font: 'roboto-condensed', size: 9, bold: true, align: 'center', active: 0,
+      items: [{ l1: 'Kepada Yth.', l2: 'Bpk. Ahmad Subagja, S.T.', l3: 'Di Tempat', qty: 1 }] },
     head: { w: 1, h: 0.8, border: 'rounded', stroke: 0.4, font: 'roboto-condensed', bold: true, copies: 1,
       texts: '1.R1\n1.R2' },
     ring: { w: 3.2, h: 1.3, border: 'rounded', stroke: 0.6, font: 'oswald', bold: true,
@@ -68,8 +76,9 @@
     try { s = merge(s, JSON.parse(localStorage.getItem(LS_KEY))); } catch (e) { /* abaikan */ }
     if (!Array.isArray(s.ring.items) || !s.ring.items.length) s.ring.items = defaults().ring.items;
     if (!(s.ring.active >= 0 && s.ring.active < s.ring.items.length)) s.ring.active = 0;
-    if (['head', 'ring', 'photo', 'doc', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
+    if (['head', 'ring', 'photo', 'doc', 'tj', 'layout'].indexOf(s.tab) < 0) s.tab = 'head';
     if (s.keyTab !== 'ring') s.keyTab = 'head';
+    if (!PAPERS[s.paper.size] && s.paper.size !== 'custom') s.paper.size = 'A5';
     if (['solid', 'dashed', 'dotted'].indexOf(s.doc.border) < 0) s.doc.border = 'solid';
     s.doc.w = Math.min(30, Math.max(2, +s.doc.w || 10)); s.doc.h = Math.min(30, Math.max(2, +s.doc.h || 6));
     if (s.doc.senderMode !== 'each') s.doc.senderMode = 'same';
@@ -87,6 +96,27 @@
         fromName: o.fromName == null ? s.doc.fromName : t('fromName', 80), fromAddr: o.fromAddr == null ? s.doc.fromAddr : t('fromAddr', 300), fromPhone: o.fromPhone == null ? s.doc.fromPhone : t('fromPhone', 40) };
     });
     if (!(s.doc.active >= 0 && s.doc.active < s.doc.items.length)) s.doc.active = 0;
+    if (s.docTab !== 'tj') s.docTab = 'doc';
+    {
+      const T = s.tj, D = defaults().tj, num = (v, lo, hi, d) => (isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
+      if (!TJ_BY_NO[T.tpl] && T.tpl !== 'custom') T.tpl = '103';
+      if (!TJ_SHEETS[T.sheet]) T.sheet = 'A4';
+      ['mt', 'ml', 'gx', 'gy'].forEach(k => { T[k] = num(T[k], 0, 400, D[k]); });
+      ['ox', 'oy'].forEach(k => { T[k] = num(T[k], -30, 30, 0); });
+      T.start = Math.round(num(T.start, 1, 999, 1));
+      T.cw = num(T.cw, 3, 300, 40); T.ch = num(T.ch, 3, 300, 20);
+      T.cols = Math.round(num(T.cols, 1, 40, 4)); T.rows = Math.round(num(T.rows, 1, 60, 10));
+      T.cshape = T.cshape === 'circle' ? 'circle' : 'rect';
+      T.size = num(T.size, 3, 60, 9); T.bold = !!T.bold; T.guide = !!T.guide;
+      if (['left', 'center', 'right'].indexOf(T.align) < 0) T.align = 'center';
+      T.font = normFont(T.font, D.font);
+      if (!Array.isArray(T.items) || !T.items.length) T.items = D.items;
+      T.items = T.items.slice(0, 200).map(it => {
+        const o = it && typeof it === 'object' ? it : {}, t = k => String(o[k] == null ? '' : o[k]).slice(0, 120);
+        return { l1: t('l1'), l2: t('l2'), l3: t('l3'), qty: Math.min(500, Math.max(1, Math.round(+o.qty || 1))) };
+      });
+      if (!(T.active >= 0 && T.active < T.items.length)) T.active = 0;
+    }
     s.doc.logoOn = !!s.doc.logoOn;
     if (['auto', 'order', 'manual'].indexOf(s.layout.arrange) < 0) s.layout.arrange = 'auto';
     const man = {};
@@ -231,8 +261,8 @@
     }
     return { w, h };
   }
-  const TAB_TITLE = { head: 'Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', layout: 'Print Layout' };
-  const TABS = ['head', 'ring', 'photo', 'doc', 'layout'];
+  const TAB_TITLE = { head: 'Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', tj: 'Label T&J', layout: 'Print Layout' };
+  const TABS = ['head', 'ring', 'photo', 'doc', 'tj', 'layout'];
   const photoURLs = new Map(); // id → blob URL (blob-nya di IndexedDB)
   const photoById = id => state.photos.find(p => p.id === id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -274,6 +304,7 @@
   // Urutan kelompok: Auto Arrange menaruh yang terbesar dulu agar sisa ruang terisi label kecil.
   const arrangeFor = tab => ((tab === 'head' || tab === 'ring' || tab === 'doc') ? 'order' : (tab === 'photo' && state.layout.arrange === 'manual') ? 'auto' : state.layout.arrange);
   function kindsFor(tab, arrange) {
+    if (tab === 'tj') return [];
     if (tab !== 'layout') return [tab];
     return (arrange === 'order' ? ['head', 'ring', 'photo', 'doc'] : ['doc', 'photo', 'ring', 'head']).filter(k => state.layout.include[k]);
   }
@@ -293,7 +324,9 @@
       const rot = !!(mv && mv[3] === 1);
       els.push({ gi, k, w: rot ? d.h : d.w, h: rot ? d.w : d.h, key: gr.keys[k], rot });
     }));
-    return { tab, arrange, groups, els, total: els.length, res: pack(els, arrange) };
+    const tj = (tab === 'tj' || (tab === 'layout' && state.layout.include.tj)) ? tjPlan() : null;
+    const res = els.length ? pack(els, arrange) : (() => { const s = paperSize(); return { pw: s.w, ph: s.h, pages: [], free: null }; })();
+    return { tab, arrange, groups, els, tj, total: els.length + (tj ? tj.count : 0), res };
   }
 
   // Ukuran elemen tidak pernah diubah; hanya posisinya yang dihitung.
@@ -506,10 +539,90 @@
 
   const rotStyle = effW => `position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(${effW}cm,0) rotate(90deg);`;
 
+  // ---------- Label T&J: mesin template dinamis (semua seri = satu baris konfigurasi) ----------
+  function tjSpec() {
+    const t = state.tj;
+    const b = t.tpl === 'custom' ? { no: 'Kustom', shape: t.cshape, w: t.cw, h: t.ch, cols: t.cols, rows: t.rows, gx: 2, gy: 2 } : (TJ_BY_NO[t.tpl] || TJ[0]);
+    return { no: b.no, shape: b.shape, w: b.w, h: b.h, cols: b.cols, rows: b.rows, gx: b.gx, gy: b.gy, chk: !!b.chk, perCat: b.perCat };
+  }
+  function tjApplyDefaults() {
+    const s = tjSpec(), sw = (TJ_SHEETS[state.tj.sheet] || PAPERS.A4)[0];
+    const gw = s.cols * s.w + (s.cols - 1) * s.gx;
+    Object.assign(state.tj, { ml: Math.max(0, Math.round((sw * 10 - gw) / 2 * 2) / 2), mt: 7, gx: s.gx, gy: s.gy });
+  }
+  function tjPlan() {
+    const t = state.tj, s = tjSpec(), dims = TJ_SHEETS[t.sheet] || PAPERS.A4, sw = dims[0], sh = dims[1];
+    const per = s.cols * s.rows, labels = [];
+    t.items.forEach(it => {
+      if (!(it.l1.trim() || it.l2.trim() || it.l3.trim())) return;
+      for (let i = 0; i < (it.qty || 1); i++) labels.push(it);
+    });
+    const start = Math.min(Math.max(1, Math.round(t.start || 1)), per) - 1, sheets = [];
+    if (labels.length) {
+      const n = Math.ceil((start + labels.length) / per);
+      for (let i = 0; i < n; i++) sheets.push(new Array(per).fill(null));
+      labels.forEach((it, k) => { const p = start + k; sheets[Math.floor(p / per)][p % per] = it; });
+    }
+    const gw = s.cols * s.w + (s.cols - 1) * t.gx, gh = s.rows * s.h + (s.rows - 1) * t.gy;
+    const x0 = t.ml + t.ox, y0 = t.mt + t.oy;
+    const error = (x0 < -0.01 || y0 < -0.01 || x0 + gw > sw * 10 + 0.01 || y0 + gh > sh * 10 + 0.01) ? 'grid' : null;
+    return { spec: s, sw, sh, per, sheets, count: labels.length, error };
+  }
+  const PT_CM = 2.54 / 72;
+  function tjInner(item, S, pt) {
+    const t = state.tj, fs = pt * PT_CM;
+    const ln = (txt, k, bold) => (txt.trim() ? `<div style="font-size:${r4(fs * k)}cm;font-weight:${bold ? 700 : 400}">${esc(txt.trim())}</div>` : '');
+    return `<div class="tj-in" style="text-align:${t.align}">${ln(item.l1, 0.8, false)}${ln(item.l2, 1, t.bold)}${ln(item.l3, 0.8, false)}</div>`;
+  }
+  const tjPad = S => (S.shape === 'circle' ? r4(S.w / 10 * 0.14) : 0.06);
+  function tjFit(item, S) {
+    const t = state.tj;
+    const key = 'tj|' + JSON.stringify([S.w, S.h, S.shape, t.font, t.bold, t.align, t.size, item.l1, item.l2, item.l3]);
+    if (docCache.has(key)) return docCache.get(key);
+    const m = document.createElement('div');
+    m.className = 'tj-cell tj-m';
+    m.style.cssText = `width:${S.w / 10}cm;height:${S.h / 10}cm;padding:${tjPad(S)}cm;font-family:${fontCss(t.font)}`;
+    document.body.appendChild(m);
+    const room = (S.h / 10 - 2 * tjPad(S)) * PX_CM - 0.5;
+    let pt = t.size;
+    for (let i = 0; i < 60; i++) {
+      m.innerHTML = tjInner(item, S, pt);
+      if (m.firstElementChild.offsetHeight <= room) break;
+      pt = Math.round(pt * 0.94 * 100) / 100;
+      if (pt < 3) { pt = 3; break; }
+    }
+    m.remove();
+    if (docCache.size > 200) docCache.clear();
+    docCache.set(key, pt);
+    return pt;
+  }
+  function tjCell(item, S, x, y) {
+    const t = state.tj;
+    return `<div class="tj-cell${S.shape === 'circle' ? ' tj-c' : ''}${t.guide ? ' tj-g' : ''}" style="left:${r4(x)}cm;top:${r4(y)}cm;width:${S.w / 10}cm;height:${S.h / 10}cm;padding:${tjPad(S)}cm;font-family:${fontCss(t.font)}">` +
+      (item ? tjInner(item, S, tjFit(item, S)) : '') + '</div>';
+  }
+  function tjSheetHTML(tp, si, pageNo, n) {
+    const t = state.tj, S = tp.spec;
+    let cells = '';
+    for (let i = 0; i < tp.per; i++) {
+      const col = i % S.cols, row = Math.floor(i / S.cols);
+      cells += tjCell(tp.sheets[si][i], S, (t.ml + t.ox + col * (S.w + t.gx)) / 10, (t.mt + t.oy + row * (S.h + t.gy)) / 10);
+    }
+    return `<div class="page-tag">Halaman ${pageNo} dari ${n} · Label T&amp;J No. ${esc(S.no)}</div>` +
+      `<div class="sheet-wrap" style="page:tj" data-w="${tp.sw}" data-h="${tp.sh}"><div class="sheet-scale">` +
+      `<div class="sheet" style="--sw:${tp.sw}cm;--sh:${tp.sh}cm;width:var(--sw);height:var(--sh)">${cells}</div></div></div>`;
+  }
+  function pageCSS(pl) {
+    const hasN = pl.res.pages.length > 0, tj = pl.tj && pl.tj.sheets.length ? pl.tj : null;
+    const base = hasN || !tj ? [pl.res.pw, pl.res.ph] : [tj.sw, tj.sh];
+    return `@page{size:${base[0]}cm ${base[1]}cm;margin:0}` + (tj ? `@page tj{size:${tj.sw}cm ${tj.sh}cm;margin:0}` : '');
+  }
+
   // HTML lembar kertas (dipakai preview Layout dan halaman hasil → keduanya identik)
   function sheetsHTML(pl) {
     const makers = pl.groups.map(g => makerFor(g.kind));
-    const { res } = pl, n = res.pages.length;
+    const { res } = pl, nN = res.pages.length, nT = pl.tj ? pl.tj.sheets.length : 0, n = nN + nT;
+    const tjHtml = nT ? pl.tj.sheets.map((_, si) => tjSheetHTML(pl.tj, si, nN + si + 1, n)).join('') : '';
     return res.pages.map((cells, p) => {
       const inner = cells.map(c => {
         const g = pl.groups[c.gi], it = g.items[c.k];
@@ -521,7 +634,7 @@
       return `<div class="page-tag">Halaman ${p + 1} dari ${n}</div>` +
         `<div class="sheet-wrap" data-w="${res.pw}" data-h="${res.ph}"><div class="sheet-scale">` +
         `<div class="sheet" style="--sw:${res.pw}cm;--sh:${res.ph}cm;width:var(--sw);height:var(--sh)">${inner}</div></div></div>`;
-    }).join('');
+    }).join('') + tjHtml;
   }
 
   // ---------- preview ----------
@@ -569,18 +682,20 @@
   function updateSummary(pl) {
     const tab = state.tab, res = pl.res;
     const noun = tab === 'photo' ? 'gambar' : tab === 'layout' ? 'elemen' : 'label';
+    const tjErr = pl.tj && pl.tj.error, pages = res.pages.length + (pl.tj ? pl.tj.sheets.length : 0);
     let t;
     if (!pl.total) t = tab === 'photo' ? 'Belum ada gambar' : tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Belum ada label';
-    else if (res.error) t = `<span class="warn">${ic('alert')}${res.error === 'area' ? 'Margin terlalu besar untuk kertas ini' : 'Ada elemen lebih besar dari area cetak'}</span>`;
-    else t = `<b>${pl.total}</b> ${noun} · ${res.pages.length} halaman`;
+    else if (res.error || tjErr) t = `<span class="warn">${ic('alert')}${tjErr ? 'Grid label T&amp;J melebihi kertas' : res.error === 'area' ? 'Margin terlalu besar untuk kertas ini' : 'Ada elemen lebih besar dari area cetak'}</span>`;
+    else t = `<b>${pl.total}</b> ${noun} · ${pages} halaman`;
     $('#summary').innerHTML = t;
-    $('#btnGenerate').disabled = !pl.total || !!res.error;
+    $('#btnGenerate').disabled = !pl.total || !!res.error || !!tjErr;
     if (tab === 'head') $('#headCount').textContent = `${headLines().length} teks → ${itemsOf('head').length} label`;
     if (tab === 'layout') {
       $('#cntHead').textContent = `${itemsOf('head').length} label`;
       $('#cntRing').textContent = `${itemsOf('ring').length} label`;
       $('#cntPhoto').textContent = `${itemsOf('photo').length} gambar`;
       $('#cntDoc').textContent = `${itemsOf('doc').length} label`;
+      $('#cntTj').textContent = `${tjPlan().count} label`;
     }
     const pi = paperLabel();
     $$('.paper-info').forEach(el => { el.textContent = pi; });
@@ -588,14 +703,15 @@
 
   function renderLayoutPreview(pl) {
     const box = $('#layoutPreview'), info = $('#layoutInfo'), free = $('#layoutFree');
-    if (!pl.total || pl.res.error) {
+    const err = pl.res.error || (pl.tj && pl.tj.error);
+    if (!pl.total || err) {
       info.textContent = '';
       free.hidden = true;
-      box.innerHTML = `<div class="empty-state">${ic(pl.res.error && pl.total ? 'alert' : 'layers')}<b>${pl.total ? 'Tidak bisa menyusun halaman' : 'Belum ada yang disusun'}</b>` +
-        `<span>${pl.total ? 'Ada elemen yang lebih besar dari area cetak. Kecilkan ukurannya atau ganti kertas/margin.' : 'Aktifkan Kepala Kunci, Key Ring, Gambar, atau Dokumen di atas.'}</span></div>`;
+      box.innerHTML = `<div class="empty-state">${ic(err && pl.total ? 'alert' : 'layers')}<b>${pl.total ? 'Tidak bisa menyusun halaman' : 'Belum ada yang disusun'}</b>` +
+        `<span>${pl.total ? (pl.tj && pl.tj.error ? 'Grid label T&amp;J melebihi lembar. Sesuaikan margin, offset, atau ukuran kertas T&amp;J.' : 'Ada elemen yang lebih besar dari area cetak. Kecilkan ukurannya atau ganti kertas/margin.') : 'Aktifkan Kepala Kunci, Key Ring, Gambar, Dokumen, atau Label T&amp;J di atas.'}</span></div>`;
       return;
     }
-    info.textContent = `${pl.total} elemen · ${pl.res.pages.length} hal.`;
+    info.textContent = `${pl.total} elemen · ${pl.res.pages.length + (pl.tj ? pl.tj.sheets.length : 0)} hal.`;
     box.innerHTML = sheetsHTML(pl);
     fitSheets(box, Math.max(220, box.clientWidth - 24));
     const f = pl.res.free;
@@ -613,31 +729,37 @@
         if (state.tab === 'head') previewHead();
         else if (state.tab === 'ring') previewRing();
         else if (state.tab === 'doc') previewDoc();
+        else if (state.tab === 'tj') previewTj(pl);
         else if (state.tab === 'layout') renderLayoutPreview(pl);
         else flagOversize();
-        updateSummary(pl);
+        updateSummary(pl); updateTjUI(pl);
       } catch (e) { console.error(e); }
     });
   }
 
   // ---------- generate & hasil ----------
   let jobName = APP_TITLE;
-  const JOB_NAME = { head: 'Label Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', layout: 'Print Layout' };
+  const JOB_NAME = { head: 'Label Kepala Kunci', ring: 'Label Key Ring', photo: 'Gambar ke PDF', doc: 'Mailing Address Label', tj: 'Label T&J', layout: 'Print Layout' };
   function generate() {
     const pl = plan(state.tab);
-    if (!pl.total) { toast(state.tab === 'photo' ? 'Tambahkan gambar dulu' : state.tab === 'doc' ? 'Isi data penerima dulu' : state.tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Isi teks label dulu'); return; }
+    if (!pl.total) { toast(state.tab === 'photo' ? 'Tambahkan gambar dulu' : state.tab === 'doc' ? 'Isi data penerima dulu' : state.tab === 'tj' ? 'Isi teks label T&J dulu' : state.tab === 'layout' ? 'Aktifkan isi cetakan yang berisi' : 'Isi teks label dulu'); return; }
     if (pl.total > 5000) { toast('Maksimal 5000 elemen sekali generate'); return; }
+    if (pl.tj && pl.tj.error) { toast('Grid label T&J melebihi lembar. Sesuaikan margin atau ukuran kertas.'); return; }
     if (pl.res.error) { toast(pl.res.error === 'area' ? 'Margin terlalu besar untuk kertas ini.' : 'Ada elemen lebih besar dari area cetak. Kecilkan ukuran atau ganti kertas.'); return; }
-    const res = pl.res, pages = res.pages.length;
+    const res = pl.res, pages = res.pages.length + (pl.tj ? pl.tj.sheets.length : 0);
     $('#printArea').innerHTML = sheetsHTML(pl);
-    $('#pageStyle').textContent = `@page{size:${res.pw}cm ${res.ph}cm;margin:0}`;
+    $('#pageStyle').textContent = pageCSS(pl);
     const pn = state.paper.size === 'custom' ? 'Manual' : state.paper.size;
     const NAME = { head: 'kepala kunci', ring: 'key ring', photo: 'gambar', doc: 'label alamat' };
-    const parts = pl.groups.length === 1 && pl.groups[0].kind !== 'photo' && state.tab !== 'layout'
-      ? `${pl.total} label`
-      : pl.groups.map(g => `${g.items.length} ${NAME[g.kind]}`).join(' + ');
-    $('#rvInfo').textContent = `${parts} · ${pages} halaman · Kertas ${pn} (${fmt(res.pw)}×${fmt(res.ph)} cm)`;
-    jobName = pl.groups.length > 1 ? JOB_NAME.layout : JOB_NAME[state.tab];
+    const tjN = pl.tj ? pl.tj.count : 0;
+    const arr = pl.groups.map(g => `${g.items.length} ${NAME[g.kind]}`);
+    if (tjN) arr.push(`${tjN} label T&J`);
+    const parts = pl.groups.length === 1 && !tjN && pl.groups[0].kind !== 'photo' && state.tab !== 'layout' ? `${pl.total} label` : arr.join(' + ');
+    const papers = [];
+    if (res.pages.length) papers.push(`Kertas ${pn} (${fmt(res.pw)}×${fmt(res.ph)} cm)`);
+    if (tjN) papers.push(`Lembar T&J No. ${pl.tj.spec.no} (${fmt(pl.tj.sw)}×${fmt(pl.tj.sh)} cm)`);
+    $('#rvInfo').textContent = `${parts} · ${pages} halaman · ${papers.join(' + ')}`;
+    jobName = pl.groups.length + (tjN ? 1 : 0) > 1 ? JOB_NAME.layout : JOB_NAME[state.tab];
     openResult();
   }
 
@@ -712,6 +834,10 @@
       state.paper.w = PAPERS[state.paper.size][0];
       state.paper.h = PAPERS[state.paper.size][1];
       $$('[data-bind="paper.w"],[data-bind="paper.h"]').forEach(writeEl);
+    }
+    if (path === 'tj.tpl' || path === 'tj.sheet') {
+      tjApplyDefaults();
+      $$('[data-bind^="tj."]').forEach(el => { if (el !== document.activeElement) writeEl(el); });
     }
     if (path === 'doc.senderMode') {
       if (state.doc.senderMode === 'each') state.doc.items.forEach(it => { // item tanpa pengirim → mulai dari pengirim bersama
@@ -831,7 +957,7 @@
   // ---------- navigasi (bottom nav) ----------
   function applyTab() {
     $$('.nav-item[data-tab]').forEach(t => {
-      const on = t.dataset.tab === state.tab || (t.dataset.tab === 'key' && (state.tab === 'head' || state.tab === 'ring'));
+      const on = t.dataset.tab === state.tab || (t.dataset.tab === 'key' && (state.tab === 'head' || state.tab === 'ring')) || (t.dataset.tab === 'docs' && (state.tab === 'doc' || state.tab === 'tj'));
       t.classList.toggle('active', on);
       t.setAttribute('aria-current', on ? 'page' : 'false');
     });
@@ -839,13 +965,17 @@
     $('#pageTitle').textContent = TAB_TITLE[state.tab];
     const isKey = state.tab === 'head' || state.tab === 'ring';
     $('#keySeg').hidden = !isKey;
+    $('#docSeg').hidden = !(state.tab === 'doc' || state.tab === 'tj');
+    $$('#docSeg button').forEach(b => b.classList.toggle('on', b.dataset.goto === state.tab));
     $$('#keySeg button').forEach(b => b.classList.toggle('on', b.dataset.goto === state.tab));
     document.body.dataset.tab = state.tab;
   }
   function setTab(t) {
     if (t === 'key') t = state.keyTab;
+    if (t === 'docs') t = state.docTab;
     if (TABS.indexOf(t) < 0) return;
     if (t === 'head' || t === 'ring') state.keyTab = t;
+    if (t === 'doc' || t === 'tj') state.docTab = t;
     state.tab = t; applyTab(); schedule(); save(); window.scrollTo(0, 0);
   }
 
@@ -972,6 +1102,96 @@
       const last = $$('#docItems .d-name').pop();
       if (last) { last.focus(); last.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     });
+  }
+
+  // ---------- Label T&J: daftar item, preview, info template ----------
+  function fillTjSelects() {
+    const opts = TJ.map(t => `<option value="${esc(t.no)}">No. ${esc(t.no)} — ${fmt(t.w)} × ${fmt(t.h)} mm${t.shape === 'circle' ? ' (bulat)' : ''}</option>`).join('') +
+      '<option value="custom">Kustom (atur sendiri)</option>';
+    $$('select[data-tjtpl]').forEach(s => { s.innerHTML = opts; writeEl(s); });
+  }
+  function renderTjItems() {
+    const t = state.tj;
+    $('#tjItems').innerHTML = t.items.map((it, i) =>
+      `<div class="item${i === t.active ? ' active' : ''}" data-i="${i}">
+        <div class="item-top"><span class="item-no">${i + 1}</span><span class="item-live">Dipratinjau</span>
+          <label class="qty-l"><span>Jumlah</span><input type="text" inputmode="numeric" class="qty" value="${it.qty || 1}" aria-label="Jumlah salinan item ${i + 1}"></label>
+          <button type="button" class="icon-btn dup" aria-label="Gandakan item ${i + 1}" title="Gandakan">${ic('copy')}</button>
+          <button type="button" class="icon-btn del" aria-label="Hapus item ${i + 1}" title="Hapus">${ic('trash')}</button></div>
+        <label class="mini"><span>Baris 1 (kecil, mis. Kepada Yth.)</span><input type="text" class="t-l1" maxlength="120" value="${esc(it.l1)}" autocomplete="off"></label>
+        <label class="mini"><span>Baris 2 (utama)</span><input type="text" class="t-l2" maxlength="120" value="${esc(it.l2)}" autocomplete="off"></label>
+        <label class="mini"><span>Baris 3 (kecil, mis. alamat)</span><input type="text" class="t-l3" maxlength="120" value="${esc(it.l3)}" autocomplete="off"></label>
+      </div>`).join('');
+  }
+  function bindTjItems() {
+    const box = $('#tjItems'), setAct = i => {
+      if (state.tj.active === i) return;
+      state.tj.active = i;
+      $$('#tjItems .item').forEach((el, k) => el.classList.toggle('active', k === i));
+      schedule(); save();
+    };
+    const FIELD = { 't-l1': 'l1', 't-l2': 'l2', 't-l3': 'l3' };
+    box.addEventListener('input', e => {
+      const row = e.target.closest('.item'); if (!row) return;
+      const i = +row.dataset.i, it = state.tj.items[i], cl = e.target.classList;
+      const k = Object.keys(FIELD).find(c => cl.contains(c));
+      if (k) it[FIELD[k]] = e.target.value;
+      else if (cl.contains('qty')) it.qty = Math.min(500, Math.max(1, parseInt(e.target.value, 10) || 1));
+      else return;
+      state.tj.active = i;
+      $$('#tjItems .item').forEach((el, n) => el.classList.toggle('active', n === i));
+      schedule(); save();
+    });
+    box.addEventListener('focusin', e => { const row = e.target.closest('.item'); if (row) setAct(+row.dataset.i); });
+    box.addEventListener('click', e => {
+      const row = e.target.closest('.item'); if (!row) return;
+      const i = +row.dataset.i, items = state.tj.items;
+      if (e.target.closest('.del')) {
+        if (items.length === 1) items[0] = { l1: '', l2: '', l3: '', qty: 1 };
+        else items.splice(i, 1);
+        state.tj.active = Math.min(state.tj.active, items.length - 1);
+        renderTjItems(); schedule(); save();
+      } else if (e.target.closest('.dup')) {
+        items.splice(i + 1, 0, Object.assign({}, items[i]));
+        state.tj.active = i + 1;
+        renderTjItems(); schedule(); save();
+      }
+    });
+    $('#btnAddTjItem').addEventListener('click', () => {
+      state.tj.items.push({ l1: '', l2: '', l3: '', qty: 1 });
+      state.tj.active = state.tj.items.length - 1;
+      renderTjItems(); schedule(); save();
+      const last = $$('#tjItems .t-l2').pop();
+      if (last) { last.focus(); last.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    });
+    $('#btnTjReset').addEventListener('click', () => {
+      tjApplyDefaults(); state.tj.ox = 0; state.tj.oy = 0;
+      $$('[data-bind^="tj."]').forEach(writeEl);
+      schedule(); save(); toast('Kalibrasi dikembalikan ke standar template');
+    });
+  }
+  function previewTj(pl) {
+    const el = $('#tjPreview'), t = state.tj, S = pl.tj.spec;
+    $('#tjDim').textContent = `${fmt(S.w)} × ${fmt(S.h)} mm`;
+    const it = t.items[t.active] || t.items[0];
+    if (!(it.l1.trim() || it.l2.trim() || it.l3.trim())) el.innerHTML = '<div class="empty">Isi teks label di bawah</div>';
+    else {
+      const w = S.w / 10, h = S.h / 10, cw = (el.clientWidth || window.innerWidth - 60) - 24;
+      const s = Math.min(cw / (w * PX_CM), 220 / (h * PX_CM), 10);
+      el.innerHTML = scaled(tjCell(it, S, 0, 0), w, h, s);
+    }
+    const box = $('#tjSheet');
+    box.innerHTML = pl.tj.sheets.length ? sheetsHTML(pl) : '<div class="empty">Belum ada label</div>';
+    fitSheets(box, Math.max(220, box.clientWidth - 24));
+  }
+  function updateTjUI(pl) {
+    if (state.tab !== 'tj' && state.tab !== 'layout') return;
+    const S = tjSpec(), per = S.cols * S.rows, tp = pl && pl.tj ? pl.tj : tjPlan();
+    const txt = `No. ${S.no} · ${fmt(S.w)} × ${fmt(S.h)} mm · ${S.cols} × ${S.rows} = ${per} label/lembar`;
+    $$('.tj-spec').forEach(e => { e.textContent = txt; });
+    $$('.tj-chk').forEach(e => { e.hidden = !S.chk; if (S.chk) e.textContent = `Katalog menyebut ${S.perCat} label/lembar, tetapi grid ${S.cols} × ${S.rows} = ${per}. Cocokkan dengan stiker asli, lalu koreksi lewat Kalibrasi atau template Kustom.`; });
+    $$('.tj-err').forEach(e => { e.hidden = !tp.error; });
+    $$('.tj-count').forEach(e => { e.textContent = `${tp.count} label · ${tp.sheets.length} lembar`; });
   }
 
   // ---------- logo ----------
@@ -1536,7 +1756,7 @@
   function openEditor() {
     if (state.layout.arrange !== 'manual') return;
     const pl = plan('layout');
-    if (!pl.total) { toast('Aktifkan isi cetakan yang berisi dulu'); return; }
+    if (!pl.els.length) { toast('Mode Manual berlaku untuk Kepala Kunci, Key Ring, Gambar, dan Dokumen. Aktifkan salah satunya.'); return; }
     if (pl.res.error) { toast('Ada elemen lebih besar dari area cetak. Perbaiki dulu.'); return; }
     ED.pl = pl; buildEditorEls(pl);
     ED.sel = -1; ED.zoom = 1; ED.undo = []; ED.drag = null; ED.pending = null;
@@ -1639,7 +1859,7 @@
     setLogo(null); setDocLogo(null);
     try { await idb.del('logo'); await idb.del('doclogo'); } catch (e) { /* abaikan */ }
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* abaikan */ }
-    syncEls(); renderItems(); renderDocItems(); renderPhotos(); applyTab(); schedule();
+    syncEls(); renderItems(); renderDocItems(); renderTjItems(); renderPhotos(); applyTab(); schedule();
     toast('Pengaturan dikembalikan ke default');
   }
 
@@ -1653,13 +1873,13 @@
 
   // ---------- init ----------
   function init() {
-    fillFontSelects();
+    fillFontSelects(); fillTjSelects();
     bindAll();
     bindItems();
     bindPhotos();
     bindEditor();
-    bindDocItems();
-    syncEls(); renderItems(); renderDocItems(); renderPhotos(); applyTab(); schedule();
+    bindDocItems(); bindTjItems();
+    syncEls(); renderItems(); renderDocItems(); renderTjItems(); renderPhotos(); applyTab(); schedule();
 
     $$('.nav-item[data-tab]').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
     document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) setTab(g.dataset.goto); });

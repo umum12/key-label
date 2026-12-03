@@ -495,3 +495,15 @@ textarea[data-bind]{width:100%;border:1px solid var(--line);border-radius:12px;p
 .item-from{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .item-from>b{display:block;font-size:13px;margin-bottom:8px;color:var(--brand)}
 .sender-same[hidden]{display:none}
+
+/* ---- Label T&J ---- */
+.tj-cell{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;overflow:hidden;color:#000;line-height:1.15;overflow-wrap:anywhere;background:transparent}
+.tj-cell.tj-c{border-radius:50%}
+.tj-cell.tj-g{outline:0.01cm dashed #b6c0d0;outline-offset:-0.01cm}
+.pv .tj-cell{outline:1px dashed #94a3b8;outline-offset:-1px;background:#fff}
+.tj-in{width:100%}
+.tj-m{position:fixed;left:-9999px;top:0;visibility:hidden}
+.card-sub{margin-top:10px}
+@media print{.tj-cell.tj-g{outline:none!important}}
+.cal-box{margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.cal-title{font-weight:700;font-size:14px;margin-bottom:10px}
